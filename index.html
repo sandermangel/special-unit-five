@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Special Unit Five</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext x='1' y='13' font-size='13'%3E%E2%9C%A0%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="topbar" class="hidden">
+    <div id="mission-title">—</div>
+    <div id="round-info">Round 1</div>
+    <div id="doom-info" class="hidden"></div>
+    <div class="spacer"></div>
+    <button id="btn-sound" class="icon-btn" title="Toggle sound">♪</button>
+    <button id="btn-rewind" class="icon-btn" title="Rewind to previous planning phase">⟲</button>
+    <button id="btn-restart" class="icon-btn" title="Restart mission">↺</button>
+    <button id="btn-abort" class="icon-btn" title="Abort to HQ">✕</button>
+  </div>
+
+  <div id="sidepanel" class="hidden">
+    <div class="panel-section">
+      <h3>Objectives</h3>
+      <ul id="objectives"></ul>
+    </div>
+    <div class="panel-section grow">
+      <h3>Field Report</h3>
+      <div id="log"></div>
+    </div>
+  </div>
+
+  <div id="hoverinfo" class="hidden"></div>
+
+  <div id="bottombar" class="hidden">
+    <div id="unit-cards"></div>
+    <div id="order-bar">
+      <div id="order-buttons"></div>
+      <div id="order-hint">Select an operative.</div>
+    </div>
+    <button id="btn-execute">▶ EXECUTE</button>
+  </div>
+
+  <div id="overlay">
+    <div id="overlay-inner"></div>
+  </div>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/iso.js"></script>
+<script src="js/data.js"></script>
+<script src="js/path.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/sfx.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
