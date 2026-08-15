@@ -1,0 +1,2556 @@
+<title>Special Unit Five</title>
+<style>
+/* Single-theme by design: a night operation has no light mode. The ground is
+   painted explicitly so the page holds on any host background. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #101114;
+  --panel: rgba(14, 16, 19, 0.90);
+  --panel-border: rgba(212, 185, 106, 0.25);
+  --ink: #cfd2d6;
+  --dim: #8a8f96;
+  --accent: #d4b96a;
+  --danger: #d05548;
+  --good: #8fce6e;
+  --occult: #7ee0c0;
+}
+
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-user-select: none; user-select: none; touch-action: none; }
+
+#app { position: fixed; inset: 0; }
+#game { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+.hidden { display: none !important; }
+
+/* ---- top bar ---- */
+#topbar {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: flex; align-items: center; gap: 14px;
+  padding: 8px 12px;
+  background: linear-gradient(to bottom, rgba(10,11,13,0.92), rgba(10,11,13,0.6) 80%, transparent);
+  pointer-events: none;
+}
+#topbar > * { pointer-events: auto; }
+#mission-title { font-weight: 700; letter-spacing: 0.12em; color: var(--accent); font-size: 14px; }
+#round-info { font-size: 13px; color: var(--dim); }
+#doom-info { font-size: 13px; color: #c982e0; font-weight: 600; }
+#doom-info.critical { color: var(--danger); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+.spacer { flex: 1; }
+.icon-btn {
+  background: var(--panel); color: var(--ink); border: 1px solid var(--panel-border);
+  border-radius: 6px; width: 34px; height: 34px; font-size: 15px; cursor: pointer;
+}
+.icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.icon-btn:disabled { opacity: 0.35; cursor: default; }
+.icon-btn.off { color: var(--dim); text-decoration: line-through; }
+
+/* ---- side panel ---- */
+#sidepanel {
+  position: absolute; top: 52px; right: 10px; width: 250px; bottom: 130px;
+  display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+}
+.panel-section {
+  background: var(--panel); border: 1px solid var(--panel-border); border-radius: 8px;
+  padding: 10px 12px; pointer-events: auto; overflow: hidden; display: flex; flex-direction: column;
+}
+.panel-section.grow { flex: 1; min-height: 0; }
+.panel-section h3 {
+  font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: 6px;
+}
+#objectives { list-style: none; font-size: 12.5px; }
+#objectives li { padding: 2px 0; }
+#objectives li.done { color: var(--good); }
+#objectives li.locked { color: var(--dim); opacity: 0.7; }
+#objectives li.doom { color: #c982e0; }
+#log { overflow-y: auto; font-size: 11.5px; line-height: 1.45; flex: 1; min-height: 0; }
+#log .line span { color: var(--dim); font-size: 10px; margin-right: 4px; }
+#log .line.good { color: var(--good); }
+#log .line.bad { color: #ff9d8a; }
+#log .line.meta { color: var(--accent); }
+#log .line.doom { color: #c982e0; }
+
+/* ---- hover info ---- */
+#hoverinfo {
+  position: fixed; z-index: 30; max-width: 230px;
+  background: var(--panel); border: 1px solid var(--panel-border); border-radius: 6px;
+  padding: 7px 9px; font-size: 12px; pointer-events: none; line-height: 1.4;
+}
+#hoverinfo .occ { color: var(--occult); }
+
+/* ---- bottom bar ---- */
+#bottombar {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: stretch; gap: 10px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(10,11,13,0.94), rgba(10,11,13,0.7) 75%, transparent);
+}
+#unit-cards { display: flex; gap: 8px; }
+.unit-card {
+  display: flex; gap: 8px; align-items: center; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--panel-border); border-radius: 8px;
+  padding: 7px 10px; min-width: 150px;
+}
+.unit-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.unit-card.dead { opacity: 0.45; filter: grayscale(1); cursor: default; }
+.unit-card .portrait {
+  width: 34px; height: 34px; border-radius: 6px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 16px; color: rgba(255,255,255,0.9);
+  border: 1px solid rgba(0,0,0,0.4);
+}
+.unit-card .meta { min-width: 0; }
+.unit-card .name { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.unit-card .name span { color: var(--dim); font-weight: 400; font-size: 11px; }
+.unit-card .pips { display: flex; gap: 2px; margin: 3px 0; }
+.unit-card .pips i { width: 8px; height: 4px; background: rgba(255,255,255,0.12); border-radius: 1px; }
+.unit-card .pips i.on { background: var(--good); }
+.unit-card .ord {
+  font-size: 10.5px; color: var(--dim); max-width: 170px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+#order-bar { flex: 1; display: flex; flex-direction: column; gap: 6px; justify-content: center; min-width: 0; }
+#order-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+#order-buttons button {
+  background: var(--panel); border: 1px solid var(--panel-border); color: var(--ink);
+  border-radius: 6px; padding: 7px 11px; font-size: 12.5px; cursor: pointer; white-space: nowrap;
+}
+#order-buttons button:hover { border-color: var(--accent); color: var(--accent); }
+#order-buttons button.ghost { color: var(--dim); }
+#order-hint { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+#btn-execute {
+  align-self: center; flex: none;
+  background: #3a2f18; color: var(--accent); border: 1px solid var(--accent);
+  border-radius: 8px; padding: 14px 22px; font-size: 15px; font-weight: 800;
+  letter-spacing: 0.1em; cursor: pointer;
+}
+#btn-execute:hover:not(:disabled) { background: #4a3c1e; }
+#btn-execute:disabled { opacity: 0.5; cursor: default; }
+
+/* ---- overlay / menus ---- */
+#overlay {
+  position: absolute; inset: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(16,17,20,0.88), rgba(8,9,11,0.97));
+  overflow-y: auto; padding: 20px;
+}
+.menu { max-width: 560px; width: 100%; text-align: center; padding: 20px 0; }
+.crest { font-size: 42px; color: var(--accent); opacity: 0.9; }
+.menu h1 {
+  font-family: Palatino, Georgia, serif; letter-spacing: 0.22em; font-size: 34px;
+  color: var(--accent); margin: 8px 0 4px;
+}
+.menu h2 {
+  font-family: Palatino, Georgia, serif; letter-spacing: 0.14em; font-size: 24px;
+  color: var(--accent); margin-bottom: 14px;
+}
+.menu .sub { color: var(--dim); font-size: 13px; line-height: 1.6; margin-bottom: 26px; }
+.mission-row {
+  display: flex; width: 100%; align-items: center; gap: 14px; text-align: left;
+  background: var(--panel); border: 1px solid var(--panel-border); color: var(--ink);
+  border-radius: 8px; padding: 13px 16px; margin-bottom: 8px; font-size: 14px; cursor: pointer;
+}
+.mission-row:hover:not(.locked) { border-color: var(--accent); }
+.mission-row .num { color: var(--dim); font-size: 12px; }
+.mission-row .mname { flex: 1; font-weight: 600; letter-spacing: 0.06em; }
+.mission-row .tag { font-size: 10px; color: #c982e0; letter-spacing: 0.15em; }
+.mission-row.locked { opacity: 0.4; cursor: default; }
+.mission-row.locked .tag { color: var(--dim); }
+.hint-line { color: var(--dim); font-size: 11.5px; margin-top: 18px; }
+
+.briefing, .endcard { text-align: left; }
+.briefing h2, .endcard h2 { text-align: center; }
+.brief-text { font-size: 14px; line-height: 1.7; color: var(--ink); margin-bottom: 12px; }
+.brief-text.dim { color: var(--dim); }
+.brief-obj { list-style: none; margin: 8px 0 22px; }
+.brief-obj li { padding: 3px 0; color: var(--accent); font-size: 13px; }
+.brief-obj li.doom { color: #c982e0; }
+.btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.btn-row button {
+  border-radius: 8px; padding: 12px 20px; font-size: 13.5px; font-weight: 700;
+  letter-spacing: 0.08em; cursor: pointer;
+}
+.btn-row .primary { background: #3a2f18; color: var(--accent); border: 1px solid var(--accent); }
+.btn-row .primary:hover { background: #4a3c1e; }
+.btn-row .ghost { background: transparent; color: var(--dim); border: 1px solid rgba(255,255,255,0.15); }
+.btn-row .ghost:hover { color: var(--ink); border-color: var(--dim); }
+.endcard.won h2 { color: var(--good); }
+.endcard.lost h2 { color: var(--danger); }
+
+/* ---- small screens ---- */
+@media (max-width: 900px) {
+  #sidepanel { width: 190px; bottom: 170px; }
+  #unit-cards { flex-wrap: wrap; }
+  .unit-card { min-width: 120px; padding: 5px 8px; }
+  .unit-card .ord { max-width: 110px; }
+  #bottombar { flex-wrap: wrap; }
+  #btn-execute { width: 100%; padding: 12px; }
+}
+@media (max-width: 640px) {
+  #sidepanel { display: none !important; }
+  .unit-card .name span { display: none; }
+}
+
+</style>
+
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="topbar" class="hidden">
+    <div id="mission-title">—</div>
+    <div id="round-info">Round 1</div>
+    <div id="doom-info" class="hidden"></div>
+    <div class="spacer"></div>
+    <button id="btn-sound" class="icon-btn" title="Toggle sound">♪</button>
+    <button id="btn-rewind" class="icon-btn" title="Rewind to previous planning phase">⟲</button>
+    <button id="btn-restart" class="icon-btn" title="Restart mission">↺</button>
+    <button id="btn-abort" class="icon-btn" title="Abort to HQ">✕</button>
+  </div>
+
+  <div id="sidepanel" class="hidden">
+    <div class="panel-section">
+      <h3>Objectives</h3>
+      <ul id="objectives"></ul>
+    </div>
+    <div class="panel-section grow">
+      <h3>Field Report</h3>
+      <div id="log"></div>
+    </div>
+  </div>
+
+  <div id="hoverinfo" class="hidden"></div>
+
+  <div id="bottombar" class="hidden">
+    <div id="unit-cards"></div>
+    <div id="order-bar">
+      <div id="order-buttons"></div>
+      <div id="order-hint">Select an operative.</div>
+    </div>
+    <button id="btn-execute">▶ EXECUTE</button>
+  </div>
+
+  <div id="overlay">
+    <div id="overlay-inner"></div>
+  </div>
+</div>
+
+<script>
+/* ===== js/util.js ===== */
+'use strict';
+globalThis.SU5 = globalThis.SU5 || {};
+
+SU5.util = (function () {
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function dist(x0, y0, x1, y1) { return Math.hypot(x1 - x0, y1 - y0); }
+  function cheb(x0, y0, x1, y1) { return Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); }
+  function key(x, y) { return x + ',' + y; }
+  function roll(pct) { return Math.random() * 100 < pct; }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  // Angle (radians) between vector a and b; returns PI if either is zero.
+  function vecAngle(ax, ay, bx, by) {
+    const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+    if (la < 1e-6 || lb < 1e-6) return Math.PI;
+    const d = clamp((ax * bx + ay * by) / (la * lb), -1, 1);
+    return Math.acos(d);
+  }
+
+  let uidCounter = 0;
+  function uid(prefix) { return (prefix || 'id') + '_' + (++uidCounter); }
+
+  return { clamp, lerp, dist, cheb, key, roll, pick, deepClone, vecAngle, uid };
+})();
+
+/* ===== js/iso.js ===== */
+'use strict';
+globalThis.SU5 = globalThis.SU5 || {};
+
+// Isometric projection helpers. World tile (x,y) -> screen-space (pre-camera).
+SU5.iso = (function () {
+  const TILE_W = 64, TILE_H = 32;
+  const HW = TILE_W / 2, HH = TILE_H / 2;
+
+  // Center of tile (x,y) in world pixels.
+  function toScreen(x, y) {
+    return { x: (x - y) * HW, y: (x + y) * HH };
+  }
+
+  // World pixels -> fractional tile coords.
+  function toTile(sx, sy) {
+    const x = (sx / HW + sy / HH) / 2;
+    const y = (sy / HH - sx / HW) / 2;
+    return { x, y };
+  }
+
+  // Diamond path for the tile at (x,y), centered on its projected point.
+  function diamondPath(ctx, x, y, inset) {
+    const p = toScreen(x, y);
+    const w = HW - (inset || 0), h = HH - (inset || 0) * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - h);
+    ctx.lineTo(p.x + w, p.y);
+    ctx.lineTo(p.x, p.y + h);
+    ctx.lineTo(p.x - w, p.y);
+    ctx.closePath();
+  }
+
+  return { TILE_W, TILE_H, HW, HH, toScreen, toTile, diamondPath };
+})();
+
+/* ===== js/data.js ===== */
+'use strict';
+globalThis.SU5 = globalThis.SU5 || {};
+
+SU5.data = (function () {
+
+  // ---- Tile legend -------------------------------------------------------
+  // walk: can stand/move; los: blocks line of sight; cover: grants defense
+  // when hugged; prop: decorative object drawn on the tile.
+  const TILES = {
+    '.': { name: 'grass',   walk: true,  los: false, cover: false },
+    ',': { name: 'dirt',    walk: true,  los: false, cover: false },
+    '=': { name: 'wood',    walk: true,  los: false, cover: false },
+    ':': { name: 'stone',   walk: true,  los: false, cover: false },
+    'r': { name: 'ritual',  walk: true,  los: false, cover: false },
+    'X': { name: 'extract', walk: true,  los: false, cover: false, extract: true },
+    '#': { name: 'wall',    walk: false, los: true,  cover: false },
+    'p': { name: 'pillar',  walk: false, los: true,  cover: false },
+    't': { name: 'tree',    walk: false, los: true,  cover: false },
+    'c': { name: 'crate',   walk: false, los: false, cover: true },
+    's': { name: 'sandbag', walk: false, los: false, cover: true },
+    '~': { name: 'water',   walk: false, los: false, cover: false },
+    'R': { name: 'wood',    walk: true,  los: false, cover: false, prop: 'radio' },
+    'A': { name: 'stone',   walk: true,  los: false, cover: false, prop: 'artifact' },
+  };
+
+  // ---- Weapons -----------------------------------------------------------
+  // acc: base hit%; falloff: acc lost per tile of distance; noise: alert radius.
+  const WEAPONS = {
+    sten:     { name: 'Silenced Sten Mk.IIS', range: 7,  dmg: 2, acc: 82, falloff: 4,   noise: 3,  owShots: 2 },
+    scoped:   { name: 'Scoped Lee-Enfield',   range: 14, dmg: 4, acc: 96, falloff: 1.5, noise: 12, owShots: 1, minRange: 3 },
+    shotgun:  { name: 'Sawn-off Browning',    range: 4,  dmg: 3, acc: 92, falloff: 8,   noise: 11, owShots: 1 },
+    hexbolt:  { name: 'Warded Webley',        range: 6,  dmg: 2, acc: 78, falloff: 4,   noise: 6,  owShots: 1, occult: true, ignoreCover: true },
+    kar98:    { name: 'Kar98k',               range: 9,  dmg: 2, acc: 70, falloff: 3.5, noise: 12, owShots: 1 },
+    mp40:     { name: 'MP40',                 range: 7,  dmg: 2, acc: 76, falloff: 4,   noise: 11, owShots: 2 },
+    cultgun:  { name: 'Gewehr 43',            range: 8,  dmg: 2, acc: 64, falloff: 3.5, noise: 12, owShots: 1 },
+    hexstaff: { name: 'Black Sun Invocation', range: 8,  dmg: 3, acc: 82, falloff: 3,   noise: 8,  owShots: 1, occult: true, ignoreCover: true },
+    claws:    { name: 'Spectral Claws',       range: 1.6, dmg: 3, acc: 95, falloff: 0,  noise: 2,  owShots: 1, occult: true, ignoreCover: true },
+  };
+
+  // ---- Squad -------------------------------------------------------------
+  const CLASSES = {
+    commando:  { label: 'Commando',  hp: 6, move: 6, weapon: 'sten',    initiative: 8, color: '#5a7a4a' },
+    sniper:    { label: 'Sniper',    hp: 4, move: 4, weapon: 'scoped',  initiative: 9, color: '#6a6f52' },
+    sapper:    { label: 'Sapper',    hp: 6, move: 5, weapon: 'shotgun', initiative: 6, color: '#7a6a45', satchels: 2 },
+    occultist: { label: 'Occultist', hp: 4, move: 5, weapon: 'hexbolt', initiative: 7, color: '#4f5d73', veils: 1 },
+  };
+
+  const SQUAD = [
+    { cls: 'commando',  name: 'Sgt. Alec Rhys',   nick: 'Ghost' },
+    { cls: 'sniper',    name: 'Cpl. Maryam Khan', nick: 'Longeye' },
+    { cls: 'sapper',    name: 'Cpl. Tom Doyle',   nick: 'Banger' },
+    { cls: 'occultist', name: 'Dr. Evelyn Grey',  nick: 'The Grey' },
+  ];
+
+  // ---- Enemies -----------------------------------------------------------
+  const ENEMIES = {
+    guard:      { label: 'SS Schütze',      hp: 3, move: 4, weapon: 'kar98',    initiative: 5, vision: 8, color: '#3d4148' },
+    officer:    { label: 'SS Offizier',     hp: 4, move: 4, weapon: 'mp40',     initiative: 6, vision: 9, color: '#2c2f36' },
+    cultist:    { label: 'Ahnenerbe Adept', hp: 2, move: 4, weapon: 'cultgun',  initiative: 4, vision: 7, color: '#3a2f3d' },
+    hierophant: { label: 'Hierophant',      hp: 8, move: 3, weapon: 'hexstaff', initiative: 7, vision: 9, color: '#4a2440' },
+    shade:      { label: 'Shade',           hp: 4, move: 6, weapon: 'claws',    initiative: 8, vision: 7, color: '#1c2a30',
+                  ethereal: true }, // only occult weapons harm it
+  };
+
+  const SATCHEL = { throwRange: 5, radius: 1.9, dmg: 5, noise: 16 };
+
+  // ---- Missions ----------------------------------------------------------
+  const MISSIONS = [
+    {
+      id: 'm1',
+      name: 'Operation SILENT RELAY',
+      briefing:
+        'Normandy, 1943. An SS signals post in this farmhouse relays Ahnenerbe cipher ' +
+        'traffic to Berlin — coordinates of dig sites we would rather they never reach.\n\n' +
+        'Get in, destroy the cipher radio, and bring everyone home. The sentries do not ' +
+        'know you are coming. Keep it that way for as long as you can.',
+      map: [
+        'tt.t....t.........t....tt.',
+        '.t........................',
+        '........##########........',
+        '........#========#........',
+        '........#=R======#........',
+        '........#=========........',
+        '........#========#........',
+        '........#===c====#........',
+        '........####=#####........',
+        '.....c.............s.,,...',
+        '.....cc............s.,,...',
+        '...................s.,,...',
+        '.............cc......,,...',
+        '..t..................,,...',
+        '.....................,,...',
+        '.....................,,...',
+        't....................,,...',
+        'tXX..................,,...',
+        'tXX.................t,,...',
+        'tt.t................t..t.t',
+      ],
+      squadStarts: [[2, 15], [3, 15], [2, 16], [3, 16]],
+      enemies: [
+        { type: 'guard',   x: 10, y: 10, patrol: [[10, 10], [16, 10], [16, 12], [10, 12]] },
+        { type: 'guard',   x: 12, y: 9,  facing: [0, 1] },
+        { type: 'guard',   x: 21, y: 5,  patrol: [[21, 5], [21, 15]] },
+        { type: 'guard',   x: 4,  y: 6,  patrol: [[4, 6], [4, 12]] },
+        { type: 'guard',   x: 18, y: 12, facing: [-1, 0] },
+        { type: 'officer', x: 14, y: 4,  patrol: [[14, 4], [10, 6]] },
+      ],
+      objectives: [
+        { id: 'radio', type: 'demolish', label: 'Destroy the cipher radio', x: 10, y: 4 },
+        { id: 'exfil', type: 'extract',  label: 'Extract the whole team', after: ['radio'] },
+      ],
+      winText: 'The relay is ash. Berlin hears only static tonight.',
+    },
+    {
+      id: 'm2',
+      name: 'Operation BLACK SUN',
+      briefing:
+        'Bavarian uplands, a night with no moon. The Ahnenerbe have raised a stone circle ' +
+        'and their Hierophant is halfway through a working we do not intend to see finished.\n\n' +
+        'Kill the Hierophant before the rite completes. You have very little time — when the ' +
+        'counter reaches zero, whatever answers him will not care which uniform you wear.',
+      map: [
+        'tttt.tt......tt.....tttttt',
+        'tt....................tttt',
+        't....t.............t....tt',
+        '..........................',
+        '...t.................t....',
+        '..........................',
+        '..........p.....p.........',
+        '...........rrrrr..........',
+        '..t........rrrrr.......t..',
+        '...........rrrrr..........',
+        '...........rrrrr..........',
+        '...........rrrrr..........',
+        '..........p..p..p.........',
+        '.....s.................s..',
+        '..........................',
+        '....c...........c.........',
+        't........................t',
+        'tt......................tt',
+        'ttt........tt.........tttt',
+        'tttttt....tttt......tttttt',
+      ],
+      squadStarts: [[12, 16], [13, 16], [12, 17], [13, 17]],
+      enemies: [
+        { type: 'hierophant', key: 'hierophant', x: 13, y: 9 },
+        { type: 'cultist', x: 11, y: 8,  facing: [-1, 0] },
+        { type: 'cultist', x: 15, y: 8,  facing: [1, 0] },
+        { type: 'cultist', x: 11, y: 10, facing: [-1, 0] },
+        { type: 'cultist', x: 15, y: 10, facing: [1, 0] },
+        { type: 'cultist', x: 13, y: 7,  facing: [0, -1] },
+        { type: 'guard',   x: 6,  y: 5,  patrol: [[6, 5], [6, 12]] },
+        { type: 'guard',   x: 20, y: 5,  patrol: [[20, 5], [20, 12]] },
+        { type: 'guard',   x: 8,  y: 14, patrol: [[8, 14], [18, 14]] },
+        { type: 'guard',   x: 6,  y: 13, facing: [0, 1] },
+        { type: 'guard',   x: 22, y: 13, facing: [0, 1] },
+        { type: 'officer', x: 9,  y: 3,  patrol: [[9, 3], [17, 3]] },
+      ],
+      objectives: [
+        { id: 'hiero', type: 'kill', label: 'Eliminate the Hierophant', target: 'hierophant' },
+      ],
+      doom: { rounds: 8, label: 'Ritual completes in' },
+      loseTextDoom: 'The chanting stops. Something else begins. There is no report to file.',
+      winText: 'The Hierophant falls mid-syllable. The circle goes dark and stays dark.',
+    },
+    {
+      id: 'm3',
+      name: 'Operation VAULT OF ECHOES',
+      briefing:
+        'Beneath a Thuringian hillside the Ahnenerbe keep their reliquary: a bunker vault ' +
+        'holding a fragment of the Spear of Longinus. Our occult section wants it very badly.\n\n' +
+        'One warning, from Dr. Grey herself: the vault has a warden that no bullet will touch. ' +
+        'Only her warded rounds can harm it. Seize the fragment and extract through the entrance.',
+      indoor: true,
+      map: [
+        '##########################',
+        '#:::::::::#:::::::#::::::#',
+        '#:::::::::#:::::::#::::::#',
+        '#:::::::::#::p:p:::::::::#',
+        '#:::::::::::::::::#::A:::#',
+        '#:::::::::#:::::::#::::::#',
+        '#:::::::::#::p:p::#::::::#',
+        '#:::::::::#:::::::#::::::#',
+        '####:#########:######:####',
+        '#::::::::::::::::::::::::#',
+        '#::::::::::::::::::::::::#',
+        '######:#############:#####',
+        '#:::::::::#::::::::::::::#',
+        '#:::::::::#:::cc::::c::::#',
+        '#:::::::::#::::::::::::::#',
+        '#::::::::::::::::::::::::#',
+        '#:XX::::::#::::::::::::::#',
+        '#:XX::::::#::::::::::::::#',
+        '#:::::::::#:::::::::::cc:#',
+        '##########################',
+      ],
+      squadStarts: [[2, 15], [3, 15], [4, 16], [4, 17]],
+      enemies: [
+        { type: 'guard',   x: 2,  y: 9,  patrol: [[2, 9], [23, 9]] },
+        { type: 'guard',   x: 23, y: 10, patrol: [[23, 10], [2, 10]] },
+        { type: 'guard',   x: 3,  y: 3,  patrol: [[3, 3], [8, 3], [8, 6], [3, 6]] },
+        { type: 'officer', x: 14, y: 5,  facing: [0, 1] },
+        { type: 'cultist', x: 12, y: 2,  patrol: [[12, 2], [16, 2]] },
+        { type: 'cultist', x: 20, y: 2,  facing: [0, 1] },
+        { type: 'shade',   x: 22, y: 5,  patrol: [[20, 5], [23, 6]] },
+        { type: 'guard',   x: 13, y: 14, patrol: [[13, 14], [22, 16]] },
+        { type: 'guard',   x: 19, y: 13, facing: [-1, 0] },
+      ],
+      objectives: [
+        { id: 'spear', type: 'interact', label: 'Seize the Spear fragment', x: 21, y: 4 },
+        { id: 'exfil', type: 'extract',  label: 'Extract the whole team', after: ['spear'] },
+      ],
+      winText: 'The fragment is cold in its case, and the war is a fraction stranger — and shorter — than it was this morning.',
+    },
+  ];
+
+  return { TILES, WEAPONS, CLASSES, SQUAD, ENEMIES, SATCHEL, MISSIONS };
+})();
+
+/* ===== js/path.js ===== */
+'use strict';
+globalThis.SU5 = globalThis.SU5 || {};
+
+SU5.path = (function () {
+  const U = SU5.util;
+  const DIRS = [
+    [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+    [1, 1, 1.5], [1, -1, 1.5], [-1, 1, 1.5], [-1, -1, 1.5],
+  ];
+
+  // Dijkstra flood from (sx,sy) up to `budget` cost. isOpen(x,y) says whether a
+  // tile can be entered. Diagonals cannot cut corners. Returns
+  // { cost: Map(key->cost), prev: Map(key->key) }.
+  function flood(game, sx, sy, budget, isOpen) {
+    const cost = new Map(), prev = new Map();
+    cost.set(U.key(sx, sy), 0);
+    const open = [{ x: sx, y: sy, c: 0 }];
+    while (open.length) {
+      let bi = 0;
+      for (let i = 1; i < open.length; i++) if (open[i].c < open[bi].c) bi = i;
+      const cur = open.splice(bi, 1)[0];
+      const ck = U.key(cur.x, cur.y);
+      if (cur.c > (cost.get(ck) ?? Infinity)) continue;
+      for (const [dx, dy, dc] of DIRS) {
+        const nx = cur.x + dx, ny = cur.y + dy;
+        if (!game.inBounds(nx, ny) || !isOpen(nx, ny)) continue;
+        if (dx !== 0 && dy !== 0) {
+          // no corner cutting: both orthogonal neighbours must be open
+          if (!isOpen(cur.x + dx, cur.y) || !isOpen(cur.x, cur.y + dy)) continue;
+        }
+        const nc = cur.c + dc;
+        if (nc > budget + 1e-9) continue;
+        const nk = U.key(nx, ny);
+        if (nc < (cost.get(nk) ?? Infinity)) {
+          cost.set(nk, nc);
+          prev.set(nk, ck);
+          open.push({ x: nx, y: ny, c: nc });
+        }
+      }
+    }
+    return { cost, prev };
+  }
+
+  // Extract path (list of {x,y}, excluding start) from a flood result.
+  function extract(flood, tx, ty) {
+    let k = SU5.util.key(tx, ty);
+    if (!flood.cost.has(k)) return null;
+    const out = [];
+    while (flood.prev.has(k)) {
+      const [x, y] = k.split(',').map(Number);
+      out.push({ x, y });
+      k = flood.prev.get(k);
+    }
+    out.reverse();
+    return out;
+  }
+
+  // Supercover-ish line of tiles from (x0,y0) to (x1,y1), inclusive.
+  function line(x0, y0, x1, y1) {
+    const tiles = [];
+    const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+    const n = Math.max(dx, dy);
+    if (n === 0) return [{ x: x0, y: y0 }];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      tiles.push({ x: Math.round(x0 + (x1 - x0) * t), y: Math.round(y0 + (y1 - y0) * t) });
+    }
+    return tiles;
+  }
+
+  // True if nothing LOS-blocking sits strictly between the endpoints.
+  function hasLOS(game, x0, y0, x1, y1) {
+    const tiles = line(x0, y0, x1, y1);
+    for (let i = 1; i < tiles.length - 1; i++) {
+      const t = game.tileAt(tiles[i].x, tiles[i].y);
+      if (!t || t.los) return false;
+    }
+    return true;
+  }
+
+  // Does the target at (tx,ty) enjoy cover against a shooter at (sx,sy)?
+  // True when a cover object sits orthogonally adjacent to the target,
+  // roughly in the direction of the shooter.
+  function hasCover(game, sx, sy, tx, ty) {
+    const toShooterX = sx - tx, toShooterY = sy - ty;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const t = game.tileAt(tx + dx, ty + dy);
+      if (!t || !t.cover) continue;
+      if (U.vecAngle(dx, dy, toShooterX, toShooterY) < Math.PI * 0.45) return true;
+    }
+    return false;
+  }
+
+  return { flood, extract, line, hasLOS, hasCover };
+})();
+
+/* ===== js/game.js ===== */
+'use strict';
+globalThis.SU5 = globalThis.SU5 || {};
+
+SU5.game = (function () {
+  const U = SU5.util, D = SU5.data, P = SU5.path;
+
+  function makeUnit(spec, side) {
+    const def = side === 'squad' ? D.CLASSES[spec.cls] : D.ENEMIES[spec.type];
+    const weapon = D.WEAPONS[def.weapon];
+    return {
+      id: U.uid(side),
+      side,
+      cls: side === 'squad' ? spec.cls : spec.type,
+      key: spec.key || null,
+      label: side === 'squad' ? spec.name : def.label,
+      nick: spec.nick || null,
+      x: spec.x, y: spec.y,
+      rx: spec.x, ry: spec.y, // render position (interpolated)
+      hp: def.hp, maxHp: def.hp,
+      move: def.move,
+      weaponId: def.weapon,
+      weapon,
+      initiative: def.initiative,
+      vision: def.vision || 0,
+      ethereal: !!def.ethereal,
+      color: def.color,
+      alive: true,
+      facing: spec.facing ? [spec.facing[0], spec.facing[1]] : [0, 1],
+      patrol: spec.patrol ? spec.patrol.map(p => [p[0], p[1]]) : null,
+      patrolIdx: 0,
+      state: side === 'enemy' ? 'patrol' : null, // patrol | suspicious | combat
+      investigate: null,   // {x,y} noise to check out
+      lastSeen: null,      // {x,y} last known squad position
+      calm: 0,             // rounds without contact, for de-escalation
+      satchels: def.satchels || 0,
+      veils: def.veils || 0,
+      order: null,         // planned order for the coming round
+      owShotsLeft: 0,      // overwatch ammo during execution
+      waits: 0,            // collision wait counter during execution
+    };
+  }
+
+  function newGame(missionIdx) {
+    const mission = D.MISSIONS[missionIdx];
+    const grid = [];
+    const extracts = [];
+    for (let y = 0; y < mission.map.length; y++) {
+      const row = [];
+      for (let x = 0; x < mission.map[y].length; x++) {
+        const ch = mission.map[y][x];
+        const def = D.TILES[ch];
+        if (!def) throw new Error('Unknown tile "' + ch + '" at ' + x + ',' + y);
+        row.push({ ch, name: def.name, walk: def.walk, los: def.los, cover: def.cover, prop: def.prop || null });
+        if (def.extract) extracts.push({ x, y });
+      }
+      grid.push(row);
+    }
+
+    const game = {
+      missionIdx,
+      mission,
+      w: grid[0].length,
+      h: grid.length,
+      grid,
+      extracts,
+      units: [],
+      objectives: mission.objectives.map(o => Object.assign({ done: false }, o)),
+      round: 1,
+      doom: mission.doom ? mission.doom.rounds : null,
+      state: 'plan', // plan | playing | won | lost
+      loseReason: null,
+      log: [],
+      snapshotData: null,
+
+      inBounds(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h; },
+      tileAt(x, y) { return this.inBounds(x, y) ? this.grid[y][x] : null; },
+      unitAt(x, y) { return this.units.find(u => u.alive && u.x === x && u.y === y) || null; },
+      squad() { return this.units.filter(u => u.side === 'squad'); },
+      enemies() { return this.units.filter(u => u.side === 'enemy'); },
+      liveSquad() { return this.units.filter(u => u.side === 'squad' && u.alive); },
+      liveEnemies() { return this.units.filter(u => u.side === 'enemy' && u.alive); },
+      byId(id) { return this.units.find(u => u.id === id) || null; },
+
+      addLog(text, kind) {
+        this.log.push({ round: this.round, text, kind: kind || 'info' });
+        if (this.log.length > 120) this.log.shift();
+      },
+    };
+
+    for (let i = 0; i < D.SQUAD.length; i++) {
+      const s = mission.squadStarts[i];
+      game.units.push(makeUnit(Object.assign({ x: s[0], y: s[1] }, D.SQUAD[i]), 'squad'));
+    }
+    for (const e of mission.enemies) {
+      const u = makeUnit(e, 'enemy');
+      if (u.patrol && u.patrol.length > 1) {
+        const wp = u.patrol[1 % u.patrol.length];
+        setFacingToward(u, wp[0], wp[1]);
+        u.patrolIdx = 1 % u.patrol.length;
+      }
+      game.units.push(u);
+    }
+    return game;
+  }
+
+  function setFacingToward(u, x, y) {
+    const dx = x - u.x, dy = y - u.y;
+    if (dx === 0 && dy === 0) return;
+    const l = Math.hypot(dx, dy);
+    u.facing = [dx / l, dy / l];
+  }
+
+  // Planning-time movement: squad may path through squadmates (they move too),
+  // never through enemies or blocked tiles. Enemies path around everyone.
+  function moveFlood(game, unit) {
+    const isOpen = (x, y) => {
+      const t = game.tileAt(x, y);
+      if (!t || !t.walk) return false;
+      const occ = game.unitAt(x, y);
+      if (occ && occ !== unit && occ.side !== unit.side) return false;
+      return true;
+    };
+    return P.flood(game, unit.x, unit.y, unit.move, isOpen);
+  }
+
+  // Where a unit will stand at end of round given its planned order.
+  function plannedEnd(unit) {
+    const o = unit.order;
+    if (o && o.path && o.path.length) return o.path[o.path.length - 1];
+    return { x: unit.x, y: unit.y };
+  }
+
+  // Hit chance for shooter firing from (fx,fy) at target standing at (tx,ty).
+  // Returns null if out of range or no LOS. { p, dmg, cover, immune }
+  function hitInfo(game, shooter, fx, fy, target, tx, ty, opts) {
+    opts = opts || {};
+    const w = shooter.weapon;
+    const d = U.dist(fx, fy, tx, ty);
+    if (d > w.range + 1e-9) return null;
+    if (!P.hasLOS(game, fx, fy, tx, ty)) return null;
+    let acc = w.acc - d * w.falloff;
+    if (w.minRange && d < w.minRange) acc -= 25;
+    let cover = false;
+    if (!w.ignoreCover && P.hasCover(game, fx, fy, tx, ty)) { acc -= 30; cover = true; }
+    if (opts.overwatch) acc -= 10;
+    const immune = target.ethereal && !w.occult;
+    return { p: U.clamp(Math.round(acc), 5, 95), dmg: immune ? 0 : w.dmg, cover, immune };
+  }
+
+  // Objectives ------------------------------------------------------------
+  function objectiveActive(game, obj) {
+    if (obj.done) return false;
+    if (obj.after) return obj.after.every(id => game.objectives.find(o => o.id === id)?.done);
+    return true;
+  }
+
+  function mandatoryRemaining(game) {
+    return game.objectives.filter(o => !o.done);
+  }
+
+  function checkWinLose(game) {
+    if (game.state === 'won' || game.state === 'lost') return;
+    // kill objectives complete the moment their target dies
+    for (const o of game.objectives) {
+      if (o.type === 'kill' && !o.done) {
+        const t = game.units.find(u => u.side === 'enemy' && u.key === o.target);
+        if (t && !t.alive) {
+          o.done = true;
+          game.addLog('Objective complete: ' + o.label + '.', 'good');
+        }
+      }
+    }
+    // extraction objective resolves itself when it's the only one left
+    for (const o of game.objectives) {
+      if (o.type === 'extract' && !o.done && objectiveActive(game, o)) {
+        const alive = game.liveSquad();
+        if (alive.length && alive.every(u => game.tileAt(u.x, u.y).ch === 'X')) {
+          o.done = true;
+          game.addLog('The team slips away. Extraction complete.', 'good');
+        }
+      }
+    }
+    if (game.objectives.every(o => o.done)) { game.state = 'won'; return; }
+    if (game.liveSquad().length === 0) {
+      game.state = 'lost';
+      game.loseReason = 'The whole team is down. HQ marks Special Unit Five missing in action.';
+      return;
+    }
+    if (game.doom !== null && game.doom <= 0) {
+      game.state = 'lost';
+      game.loseReason = game.mission.loseTextDoom || 'Time has run out.';
+    }
+  }
+
+  // Noise: alert enemies within radius of (x,y).
+  function makeNoise(game, x, y, radius, sourceSide) {
+    if (sourceSide !== 'squad') return;
+    for (const e of game.liveEnemies()) {
+      if (U.dist(e.x, e.y, x, y) <= radius) {
+        if (e.state === 'patrol') {
+          e.state = 'suspicious';
+          e.investigate = { x, y };
+        } else if (e.state === 'suspicious') {
+          e.investigate = { x, y };
+        }
+      }
+    }
+  }
+
+  // Can enemy e see squad unit s right now?
+  function enemySees(game, e, s) {
+    const d = U.dist(e.x, e.y, s.x, s.y);
+    if (e.state === 'combat') {
+      return d <= 10 && P.hasLOS(game, e.x, e.y, s.x, s.y);
+    }
+    const range = e.state === 'suspicious' ? Math.max(6, e.vision - 1) : e.vision;
+    if (d > range) return false;
+    if (!P.hasLOS(game, e.x, e.y, s.x, s.y)) return false;
+    if (e.state === 'suspicious') return true; // on edge: looking everywhere
+    // patrol: 120 degree cone toward facing
+    return U.vecAngle(e.facing[0], e.facing[1], s.x - e.x, s.y - e.y) <= Math.PI / 3 + 1e-9;
+  }
+
+  // Run detection; newly-spotted squad members flip enemies to combat and
+  // raise nearby friends. Returns list of enemies that just spotted someone.
+  function detect(game) {
+    const spotted = [];
+    for (const e of game.liveEnemies()) {
+      for (const s of game.liveSquad()) {
+        if (enemySees(game, e, s)) {
+          e.lastSeen = { x: s.x, y: s.y };
+          e.calm = 0;
+          if (e.state !== 'combat') {
+            e.state = 'combat';
+            spotted.push(e);
+            // shout: nearby friends join the fight
+            for (const f of game.liveEnemies()) {
+              if (f !== e && U.dist(e.x, e.y, f.x, f.y) <= 6 && f.state !== 'combat') {
+                f.state = 'combat';
+                f.lastSeen = { x: s.x, y: s.y };
+              }
+            }
+          }
+        }
+      }
+    }
+    return spotted;
+  }
+
+  // Snapshot / rewind ------------------------------------------------------
+  const SNAP_UNIT_FIELDS = ['x', 'y', 'hp', 'alive', 'facing', 'patrolIdx', 'state',
+    'investigate', 'lastSeen', 'calm', 'satchels', 'veils', 'order'];
+
+  function snapshot(game) {
+    game.snapshotData = {
+      round: game.round,
+      doom: game.doom,
+      objectives: U.deepClone(game.objectives),
+      grid: game.grid.map(row => row.map(t => ({ ch: t.ch, name: t.name, walk: t.walk, los: t.los, cover: t.cover, prop: t.prop }))),
+      units: game.units.map(u => {
+        const s = { id: u.id };
+        for (const f of SNAP_UNIT_FIELDS) s[f] = U.deepClone(u[f]);
+        return s;
+      }),
+    };
+  }
+
+  function rewind(game) {
+    const s = game.snapshotData;
+    if (!s) return false;
+    game.round = s.round;
+    game.doom = s.doom;
+    game.objectives = U.deepClone(s.objectives);
+    game.grid = s.grid.map(row => row.map(t => Object.assign({}, t)));
+    for (const su of s.units) {
+      const u = game.byId(su.id);
+      for (const f of SNAP_UNIT_FIELDS) u[f] = U.deepClone(su[f]);
+      u.rx = u.x; u.ry = u.y;
+      if (u.side === 'enemy') u.order = null;
+    }
+    game.state = 'plan';
+    game.loseReason = null;
+    game.addLog('— Plan revised. The clock winds back. —', 'meta');
+    return true;
+  }
+
+  return {
+    newGame, makeUnit, moveFlood, plannedEnd, hitInfo, setFacingToward,
+    objectiveActive, mandatoryRemaining, checkWinLose, makeNoise,
+    enemySees, detect, snapshot, rewind,
+  };
+})();
+
+/* ===== js/ai.js ===== */
+'use strict';
+globalThis.SU5 = globalThis.SU5 || {};
+
+// Enemy order planning. Runs once per round, right before execution, on the
+// same information the player had while planning (WeGo style).
+SU5.ai = (function () {
+  const U = SU5.util, P = SU5.path, G = SU5.game;
+
+  function pathToward(game, unit, tx, ty, stopWhen) {
+    const flood = G.moveFlood(game, unit);
+    // best reachable tile: exact target if possible, else closest to target
+    let best = null, bestScore = Infinity;
+    for (const k of flood.cost.keys()) {
+      const [x, y] = k.split(',').map(Number);
+      const d = U.dist(x, y, tx, ty);
+      const score = d * 10 + flood.cost.get(k);
+      if (score < bestScore) { bestScore = score; best = { x, y }; }
+    }
+    if (!best) return null;
+    let path = P.extract(flood, best.x, best.y);
+    if (!path || !path.length) return null;
+    if (stopWhen) {
+      for (let i = 0; i < path.length; i++) {
+        if (stopWhen(path[i].x, path[i].y)) { path = path.slice(0, i + 1); break; }
+      }
+    }
+    return path;
+  }
+
+  function visibleTargets(game, e, fx, fy) {
+    return game.liveSquad()
+      .map(s => ({ s, info: G.hitInfo(game, e, fx, fy, s, s.x, s.y) }))
+      .filter(t => t.info && t.info.dmg > 0);
+  }
+
+  function planOne(game, e) {
+    e.order = null;
+
+    if (e.state === 'combat') {
+      // Shoot the best target we can already hit.
+      const targets = visibleTargets(game, e, e.x, e.y);
+      if (targets.length) {
+        targets.sort((a, b) => (b.info.p * b.info.dmg) - (a.info.p * a.info.dmg));
+        e.order = { type: 'attack', targetId: targets[0].s.id };
+        return;
+      }
+      // Otherwise close on the last known position, firing if a shot appears.
+      if (e.lastSeen) {
+        const stopWhen = (x, y) => visibleTargets(game, e, x, y).length > 0;
+        const path = pathToward(game, e, e.lastSeen.x, e.lastSeen.y, stopWhen);
+        if (path && path.length) {
+          const end = path[path.length - 1];
+          const t = visibleTargets(game, e, end.x, end.y);
+          e.order = { type: 'move', path };
+          if (t.length) {
+            t.sort((a, b) => (b.info.p * b.info.dmg) - (a.info.p * a.info.dmg));
+            e.order.attackId = t[0].s.id;
+          } else if (U.dist(e.x, e.y, e.lastSeen.x, e.lastSeen.y) < 2) {
+            e.lastSeen = null; // arrived, found nothing
+          }
+          return;
+        }
+      }
+      // Nothing to go on: hold on overwatch.
+      e.order = { type: 'overwatch' };
+      return;
+    }
+
+    if (e.state === 'suspicious') {
+      if (e.investigate) {
+        if (U.dist(e.x, e.y, e.investigate.x, e.investigate.y) < 1.8) {
+          e.calm++;
+          if (e.calm >= 2) { e.state = 'patrol'; e.investigate = null; e.calm = 0; }
+          return; // stand and look around
+        }
+        const path = pathToward(game, e, e.investigate.x, e.investigate.y);
+        if (path && path.length) { e.order = { type: 'move', path }; return; }
+        // can't reach the noise: give up next round
+        e.calm++;
+        if (e.calm >= 2) { e.state = 'patrol'; e.investigate = null; e.calm = 0; }
+      }
+      return;
+    }
+
+    // patrol
+    if (e.patrol && e.patrol.length > 1) {
+      let wp = e.patrol[e.patrolIdx];
+      if (e.x === wp[0] && e.y === wp[1]) {
+        e.patrolIdx = (e.patrolIdx + 1) % e.patrol.length;
+        wp = e.patrol[e.patrolIdx];
+      }
+      const path = pathToward(game, e, wp[0], wp[1]);
+      if (path && path.length) e.order = { type: 'move', path };
+    }
+    // static guards: keep facing their assigned direction
+  }
+
+  function planEnemies(game) {
+    for (const e of game.liveEnemies()) planOne(game, e);
+  }
+
+  return { planEnemies };
+})();
+
+/* ===== js/sim.js ===== */
+'use strict';
+globalThis.SU5 = globalThis.SU5 || {};
+
+// Round executor. Advances the round in small steps so the UI can animate
+// each one. Every step() returns { events, delay, done }.
+SU5.sim = (function () {
+  const U = SU5.util, G = SU5.game, D = SU5.data, P = SU5.path;
+
+  function makeExecutor(game) {
+    const ex = {
+      game,
+      phase: 'start',
+      tick: 0,
+      maxTicks: 0,
+      shooters: [],   // queued action-phase shooters
+      done: false,
+    };
+
+    // Freeze paths and overwatch ammo.
+    for (const u of game.units) {
+      if (!u.alive) continue;
+      u.waits = 0;
+      const o = u.order;
+      u.execPath = (o && (o.type === 'move' || o.type === 'attack_move') && o.path) ? o.path.slice()
+        : (o && o.path ? o.path.slice() : []);
+      u.execStep = 0;
+      u.owShotsLeft = (o && o.type === 'overwatch') ? (u.weapon.owShots || 1) : 0;
+      if (u.execPath.length) ex.maxTicks = Math.max(ex.maxTicks, u.execPath.length);
+    }
+    ex.maxTicks = Math.min(ex.maxTicks, 12);
+    return ex;
+  }
+
+  function fire(game, shooter, target, opts) {
+    opts = opts || {};
+    const events = [];
+    const info = G.hitInfo(game, shooter, shooter.x, shooter.y, target, target.x, target.y, opts);
+    G.setFacingToward(shooter, target.x, target.y);
+    G.makeNoise(game, shooter.x, shooter.y, shooter.weapon.noise, shooter.side);
+    if (shooter.side === 'enemy') {
+      // squad hears/spots the shooter implicitly; enemy commits to combat
+      shooter.state = 'combat';
+    }
+    if (!info) {
+      events.push({ type: 'shot', from: shooter, to: { x: target.x, y: target.y }, hit: false, text: 'no line' });
+      return events;
+    }
+    const hit = U.roll(info.p);
+    const ev = {
+      type: 'shot', from: shooter, target, to: { x: target.x, y: target.y },
+      hit, dmg: 0, killed: false, immune: info.immune, ow: !!opts.overwatch,
+    };
+    if (hit && info.immune) {
+      ev.dmg = 0;
+      game.addLog(`${shortName(shooter)} hits the ${target.label} — the rounds pass straight through.`, 'bad');
+    } else if (hit) {
+      ev.dmg = info.dmg;
+      target.hp -= info.dmg;
+      if (target.hp <= 0) {
+        target.hp = 0;
+        target.alive = false;
+        ev.killed = true;
+      }
+      game.addLog(`${shortName(shooter)}${opts.overwatch ? ' (overwatch)' : ''} hits ${shortName(target)} for ${info.dmg}${ev.killed ? ' — KILLED' : ''}.`, shooter.side === 'squad' ? 'good' : 'bad');
+    } else {
+      game.addLog(`${shortName(shooter)}${opts.overwatch ? ' (overwatch)' : ''} fires at ${shortName(target)} — miss.`, 'info');
+    }
+    // being shot at reveals the shooter to the victim's side
+    if (shooter.side === 'squad' && target.alive && target.side === 'enemy') {
+      target.state = 'combat';
+      target.lastSeen = { x: shooter.x, y: shooter.y };
+    }
+    events.push(ev);
+    return events;
+  }
+
+  function shortName(u) {
+    return u.side === 'squad' ? (u.nick || u.label) : u.label;
+  }
+
+  function overwatchChecks(game, movedUnits) {
+    const events = [];
+    for (const w of game.units) {
+      if (!w.alive || w.owShotsLeft <= 0) continue;
+      for (const m of movedUnits) {
+        if (!m.alive || m.side === w.side) continue;
+        if (w.side === 'enemy' && w.state !== 'combat') continue;
+        const info = G.hitInfo(game, w, w.x, w.y, m, m.x, m.y, { overwatch: true });
+        if (!info || info.dmg <= 0) continue;
+        w.owShotsLeft--;
+        events.push(...fire(game, w, m, { overwatch: true }));
+        break; // one target per tick
+      }
+    }
+    return events;
+  }
+
+  function stepMovement(ex) {
+    const game = ex.game;
+    const events = [];
+    const movedUnits = [];
+    // squad moves first within a tick, then enemies (initiative flavor)
+    const movers = game.units.filter(u => u.alive && u.execPath && u.execStep < u.execPath.length);
+    movers.sort((a, b) => (a.side === b.side) ? b.initiative - a.initiative : (a.side === 'squad' ? -1 : 1));
+    for (const u of movers) {
+      const next = u.execPath[u.execStep];
+      const t = game.tileAt(next.x, next.y);
+      const occ = game.unitAt(next.x, next.y);
+      if (!t || !t.walk || (occ && occ !== u)) {
+        u.waits++;
+        if (u.waits >= 2) u.execPath = u.execPath.slice(0, u.execStep); // give up
+        continue;
+      }
+      G.setFacingToward(u, next.x, next.y);
+      u.x = next.x; u.y = next.y;
+      u.execStep++;
+      u.waits = 0;
+      movedUnits.push(u);
+      events.push({ type: 'step', unit: u });
+    }
+    // detection after everyone shifted one tile
+    const spotted = G.detect(game);
+    for (const e of spotted) {
+      events.push({ type: 'alert', unit: e });
+      game.addLog(`${e.label} spots the team! "Alarm!"`, 'bad');
+    }
+    events.push(...overwatchChecks(game, movedUnits));
+    return events;
+  }
+
+  function buildActionQueue(ex) {
+    const game = ex.game;
+    const q = [];
+    for (const u of game.units) {
+      if (!u.alive || !u.order) continue;
+      const o = u.order;
+      if (o.type === 'attack') q.push({ unit: u, kind: 'attack', targetId: o.targetId });
+      else if (o.type === 'move' && o.attackId) q.push({ unit: u, kind: 'attack', targetId: o.attackId });
+      else if (o.type === 'satchel') q.push({ unit: u, kind: 'satchel', x: o.x, y: o.y });
+    }
+    q.sort((a, b) => (b.unit.initiative - a.unit.initiative) ||
+      (a.unit.side === 'squad' ? -1 : 1));
+    return q;
+  }
+
+  function doSatchel(game, unit, x, y) {
+    const events = [];
+    if (unit.satchels <= 0) return events;
+    unit.satchels--;
+    const S = D.SATCHEL;
+    G.makeNoise(game, x, y, S.noise, unit.side);
+    game.addLog(`${shortName(unit)} lobs a satchel charge!`, 'good');
+    const ev = { type: 'blast', x, y, r: S.radius, victims: [] };
+    for (const v of game.units) {
+      if (!v.alive) continue;
+      if (U.dist(v.x, v.y, x, y) <= S.radius) {
+        v.hp -= S.dmg;
+        const killed = v.hp <= 0;
+        if (killed) { v.hp = 0; v.alive = false; }
+        ev.victims.push({ unit: v, dmg: S.dmg, killed });
+        game.addLog(`${shortName(v)} is caught in the blast (${S.dmg})${killed ? ' — KILLED' : ''}.`, v.side === 'squad' ? 'bad' : 'good');
+        if (v.side === 'enemy' && v.alive) { v.state = 'combat'; v.lastSeen = { x: unit.x, y: unit.y }; }
+      }
+    }
+    // demolish terrain: cover objects flattened, demolish objectives completed
+    for (let ty = Math.floor(y - 2); ty <= Math.ceil(y + 2); ty++) {
+      for (let tx = Math.floor(x - 2); tx <= Math.ceil(x + 2); tx++) {
+        if (!game.inBounds(tx, ty) || U.dist(tx, ty, x, y) > S.radius) continue;
+        const t = game.tileAt(tx, ty);
+        if (t.cover) { t.cover = false; t.walk = true; t.name = 'rubble'; t.ch = ','; }
+        if (t.prop === 'radio') { t.prop = 'radio_wreck'; }
+      }
+    }
+    for (const o of game.objectives) {
+      if (o.type === 'demolish' && !o.done && U.dist(o.x, o.y, x, y) <= S.radius) {
+        o.done = true;
+        game.addLog(`Objective complete: ${o.label}.`, 'good');
+      }
+    }
+    events.push(ev);
+    return events;
+  }
+
+  function stepAction(ex) {
+    const game = ex.game;
+    while (ex.shooters.length) {
+      const a = ex.shooters.shift();
+      if (!a.unit.alive) continue;
+      if (a.kind === 'satchel') return doSatchel(game, a.unit, a.x, a.y);
+      const target = game.byId(a.targetId);
+      if (!target || !target.alive) {
+        // pick a replacement target of opportunity
+        const alt = game.units.filter(v => v.alive && v.side !== a.unit.side)
+          .map(v => ({ v, i: G.hitInfo(game, a.unit, a.unit.x, a.unit.y, v, v.x, v.y) }))
+          .filter(o => o.i && o.i.dmg > 0)
+          .sort((p, q) => (q.i.p * q.i.dmg) - (p.i.p * p.i.dmg));
+        if (!alt.length) continue;
+        return fire(game, a.unit, alt[0].v);
+      }
+      return fire(game, a.unit, target);
+    }
+    return null;
+  }
+
+  function stepInteract(ex) {
+    const game = ex.game;
+    const events = [];
+    for (const u of game.liveSquad()) {
+      const o = u.order;
+      if (!o) continue;
+      const wantsInteract = o.type === 'interact' || (o.type === 'move' && o.interactId);
+      if (!wantsInteract) continue;
+      const objId = o.type === 'interact' ? o.objectiveId : o.interactId;
+      const obj = game.objectives.find(t => t.id === objId);
+      if (!obj || obj.done || !G.objectiveActive(game, obj)) continue;
+      if (U.cheb(u.x, u.y, obj.x, obj.y) <= 1) {
+        obj.done = true;
+        if (obj.type === 'demolish') {
+          const t = game.tileAt(obj.x, obj.y);
+          if (t.prop === 'radio') t.prop = 'radio_wreck';
+          G.makeNoise(game, obj.x, obj.y, 8, 'squad');
+          game.addLog(`${shortName(u)} wrecks the equipment. Objective complete: ${obj.label}.`, 'good');
+        } else {
+          game.addLog(`${shortName(u)} secures it. Objective complete: ${obj.label}.`, 'good');
+        }
+        events.push({ type: 'interact', unit: u, obj });
+      }
+    }
+    return events;
+  }
+
+  function stepEnd(ex) {
+    const game = ex.game;
+    // de-escalate combat enemies who have lost all contact
+    for (const e of game.liveEnemies()) {
+      if (e.state !== 'combat') continue;
+      const seesAny = game.liveSquad().some(s => G.enemySees(game, e, s));
+      if (seesAny) { e.calm = 0; continue; }
+      e.calm++;
+      if (e.calm >= 3) {
+        e.state = 'suspicious';
+        e.investigate = e.lastSeen || { x: e.x, y: e.y };
+        e.calm = 0;
+      }
+    }
+    if (game.doom !== null) {
+      game.doom--;
+      if (game.doom > 0) game.addLog(`${game.mission.doom.label} ${game.doom} round${game.doom === 1 ? '' : 's'}.`, 'doom');
+    }
+    G.checkWinLose(game);
+    // clean up orders for next planning phase
+    for (const u of game.units) {
+      u.order = null;
+      u.execPath = [];
+      u.execStep = 0;
+      u.owShotsLeft = 0;
+    }
+    if (game.state === 'plan' || game.state === 'playing') {
+      game.state = 'plan';
+      game.round++;
+    }
+  }
+
+  function step(ex) {
+    const game = ex.game;
+    if (ex.done) return { events: [], delay: 0, done: true };
+
+    if (ex.phase === 'start') {
+      const events = [];
+      // veil resolves before anything moves
+      for (const u of game.liveSquad()) {
+        if (u.order && u.order.type === 'veil' && u.veils > 0) {
+          u.veils--;
+          for (const e of game.liveEnemies()) {
+            e.state = 'patrol'; e.investigate = null; e.lastSeen = null; e.calm = 0;
+            e.order = null;      // they forget their plans too
+            e.execPath = [];     // including the path already frozen for this round
+            e.execStep = 0;
+            e.owShotsLeft = 0;
+          }
+          game.addLog(`${shortName(u)} draws the Grey Veil across their minds. The hunt forgets you.`, 'good');
+          events.push({ type: 'veil', unit: u });
+        }
+      }
+      ex.phase = ex.maxTicks > 0 ? 'move' : 'actions_build';
+      return { events, delay: events.length ? 700 : 80, done: false };
+    }
+
+    if (ex.phase === 'move') {
+      const events = stepMovement(ex);
+      ex.tick++;
+      if (ex.tick >= ex.maxTicks) ex.phase = 'actions_build';
+      const anyShot = events.some(e => e.type === 'shot');
+      return { events, delay: anyShot ? 500 : 240, done: false };
+    }
+
+    if (ex.phase === 'actions_build') {
+      ex.shooters = buildActionQueue(ex);
+      ex.phase = 'actions';
+      return { events: [], delay: 60, done: false };
+    }
+
+    if (ex.phase === 'actions') {
+      const events = stepAction(ex);
+      if (events === null) {
+        ex.phase = 'interact';
+        return { events: [], delay: 60, done: false };
+      }
+      return { events, delay: 460, done: false };
+    }
+
+    if (ex.phase === 'interact') {
+      const events = stepInteract(ex);
+      ex.phase = 'end';
+      return { events, delay: events.length ? 500 : 60, done: false };
+    }
+
+    // end
+    stepEnd(ex);
+    ex.done = true;
+    return { events: [{ type: 'roundEnd' }], delay: 200, done: true };
+  }
+
+  return { makeExecutor, step };
+})();
+
+/* ===== js/sfx.js ===== */
+'use strict';
+globalThis.SU5 = globalThis.SU5 || {};
+
+// Tiny procedural WebAudio sound kit. No assets, safe to fail silently.
+SU5.sfx = (function () {
+  let ctx = null;
+  let muted = false;
+
+  function ac() {
+    if (muted) return null;
+    try {
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    } catch (e) { return null; }
+  }
+
+  function noiseBurst(dur, freq, gain, type) {
+    const c = ac(); if (!c) return;
+    const n = c.createBufferSource();
+    const len = Math.floor(c.sampleRate * dur);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    n.buffer = buf;
+    const f = c.createBiquadFilter();
+    f.type = type || 'lowpass';
+    f.frequency.value = freq;
+    const g = c.createGain();
+    g.gain.setValueAtTime(gain, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    n.connect(f).connect(g).connect(c.destination);
+    n.start();
+  }
+
+  function tone(freq, dur, gain, type, slide) {
+    const c = ac(); if (!c) return;
+    const o = c.createOscillator();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, c.currentTime);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, c.currentTime + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(gain, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    o.connect(g).connect(c.destination);
+    o.start();
+    o.stop(c.currentTime + dur);
+  }
+
+  return {
+    toggleMute() { muted = !muted; return muted; },
+    isMuted() { return muted; },
+    shot(silenced) {
+      if (silenced) noiseBurst(0.08, 1800, 0.12, 'bandpass');
+      else noiseBurst(0.16, 900, 0.3);
+    },
+    hexbolt() { tone(880, 0.22, 0.1, 'sawtooth', 220); noiseBurst(0.1, 2400, 0.05, 'highpass'); },
+    hit() { noiseBurst(0.07, 500, 0.18); },
+    death() { tone(160, 0.35, 0.12, 'triangle', 60); },
+    blast() { noiseBurst(0.6, 300, 0.5); tone(70, 0.5, 0.25, 'sine', 35); },
+    alert() { tone(620, 0.12, 0.1, 'square'); tone(830, 0.12, 0.1, 'square'); },
+    click() { tone(300, 0.04, 0.06, 'square'); },
+    veil() { tone(520, 0.8, 0.08, 'sine', 130); },
+    win() { tone(392, 0.18, 0.1, 'triangle'); setTimeout(() => tone(523, 0.18, 0.1, 'triangle'), 160); setTimeout(() => tone(659, 0.4, 0.12, 'triangle'), 320); },
+    lose() { tone(220, 0.4, 0.12, 'triangle', 110); setTimeout(() => tone(147, 0.7, 0.12, 'triangle', 80), 300); },
+  };
+})();
+
+/* ===== js/render.js ===== */
+'use strict';
+globalThis.SU5 = globalThis.SU5 || {};
+
+SU5.render = (function () {
+  const ISO = SU5.iso, U = SU5.util, P = SU5.path, G = SU5.game;
+  const HW = ISO.HW, HH = ISO.HH;
+
+  let canvas = null, ctx = null;
+  const camera = { ox: 0, oy: 0, scale: 1 };
+  let fxList = [];
+  let onResize = null;
+
+  function init(cv, resizeHook) {
+    canvas = cv;
+    ctx = cv.getContext('2d');
+    onResize = resizeHook || null;
+    resize();
+    let t = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(t);
+      t = setTimeout(() => { resize(); if (onResize) onResize(); }, 120);
+    });
+  }
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(canvas.clientWidth * dpr);
+    canvas.height = Math.floor(canvas.clientHeight * dpr);
+    camera.dpr = dpr;
+  }
+
+  // The playable area is what the HUD does not cover, measured from the live
+  // layout so it stays correct across breakpoints.
+  function viewport() {
+    const dpr = camera.dpr || 1;
+    const vw = canvas.width, vh = canvas.height;
+    let top = 0, bottom = vh, right = vw;
+    const px = id => {
+      const e = document.getElementById(id);
+      if (!e || e.classList.contains('hidden')) return null;
+      const r = e.getBoundingClientRect();
+      return r.width && r.height ? r : null;
+    };
+    const tb = px('topbar'); if (tb) top = tb.height * dpr;
+    const bb = px('bottombar'); if (bb) bottom = vh - bb.height * dpr;
+    const sp = px('sidepanel');
+    if (sp) right = Math.min(right, (sp.left - 8) * dpr);
+    if (bottom - top < vh * 0.35) { top = 0; bottom = vh; } // HUD too tall: ignore
+    if (right < vw * 0.45) right = vw;
+    return { x0: 0, x1: right, y0: top, y1: bottom };
+  }
+
+  function fit(game) {
+    // project all four map corners, fit inside the HUD-free area
+    const pts = [ISO.toScreen(0, 0), ISO.toScreen(game.w, 0), ISO.toScreen(0, game.h), ISO.toScreen(game.w, game.h)];
+    const minX = Math.min(...pts.map(p => p.x)) - HW, maxX = Math.max(...pts.map(p => p.x)) + HW;
+    const minY = Math.min(...pts.map(p => p.y)) - 60, maxY = Math.max(...pts.map(p => p.y)) + HH;
+    const v = viewport();
+    const availW = Math.max(80, v.x1 - v.x0), availH = Math.max(80, v.y1 - v.y0);
+    const scale = Math.min(availW / (maxX - minX), availH / (maxY - minY)) * 0.96;
+    camera.scale = U.clamp(scale, 0.28, 2.2);
+    camera.ox = (v.x0 + v.x1) / 2 - ((minX + maxX) / 2) * camera.scale;
+    camera.oy = (v.y0 + v.y1) / 2 - ((minY + maxY) / 2) * camera.scale;
+  }
+
+  function screenToTile(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = camera.dpr || 1;
+    const sx = ((clientX - rect.left) * dpr - camera.ox) / camera.scale;
+    const sy = ((clientY - rect.top) * dpr - camera.oy) / camera.scale;
+    const t = ISO.toTile(sx, sy);
+    return { x: Math.round(t.x), y: Math.round(t.y) };
+  }
+
+  function addFx(fx) {
+    fx.t0 = performance.now();
+    fxList.push(fx);
+  }
+  function clearFx() { fxList = []; }
+
+  function hash(x, y) {
+    let h = (x * 374761393 + y * 668265263) | 0;
+    h = (h ^ (h >> 13)) * 1274126177;
+    return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+  }
+
+  // ---- tile ground -------------------------------------------------------
+  const GROUND = {
+    grass:   ['#31402a', '#36452d', '#2d3b27'],
+    dirt:    ['#4a4032', '#514637', '#453b2e'],
+    wood:    ['#4d3d28', '#52412b', '#473825'],
+    stone:   ['#3a3d42', '#3e4147', '#35383d'],
+    ritual:  ['#2c2333', '#302637', '#281f2e'],
+    extract: ['#31402a', '#36452d', '#2d3b27'],
+    rubble:  ['#413a30', '#463f34', '#3c352b'],
+    water:   ['#1d3340', '#1f3745', '#1b2f3b'],
+  };
+
+  function drawGround(game, t, x, y) {
+    let pal = GROUND[t.name] || GROUND.stone;
+    if (t.ch === 'X' && game.mission.indoor) pal = GROUND.stone;
+    const c = pal[Math.floor(hash(x, y) * pal.length)];
+    ISO.diamondPath(ctx, x, y, 0);
+    ctx.fillStyle = c;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    if (t.name === 'grass' && hash(x + 31, y + 7) > 0.72) {
+      const p = ISO.toScreen(x, y);
+      ctx.strokeStyle = 'rgba(120,150,90,0.5)';
+      const gx = p.x + (hash(x, y + 3) - 0.5) * 30, gy = p.y + (hash(x + 9, y) - 0.5) * 12;
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx - 2, gy - 5); ctx.moveTo(gx + 3, gy); ctx.lineTo(gx + 4, gy - 4); ctx.stroke();
+    }
+    if (t.ch === 'X') {
+      ISO.diamondPath(ctx, x, y, 6);
+      ctx.strokeStyle = 'rgba(212,185,106,0.75)';
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // ---- prisms (walls, crates, pillars) ------------------------------------
+  function prism(x, y, h, wScale, topCol, leftCol, rightCol) {
+    const p = ISO.toScreen(x, y);
+    const hw = HW * wScale, hh = HH * wScale;
+    const N = { x: p.x, y: p.y - hh }, E = { x: p.x + hw, y: p.y }, S = { x: p.x, y: p.y + hh }, W = { x: p.x - hw, y: p.y };
+    // left (SW) face
+    ctx.fillStyle = leftCol;
+    ctx.beginPath(); ctx.moveTo(W.x, W.y); ctx.lineTo(S.x, S.y); ctx.lineTo(S.x, S.y - h); ctx.lineTo(W.x, W.y - h); ctx.closePath(); ctx.fill();
+    // right (SE) face
+    ctx.fillStyle = rightCol;
+    ctx.beginPath(); ctx.moveTo(S.x, S.y); ctx.lineTo(E.x, E.y); ctx.lineTo(E.x, E.y - h); ctx.lineTo(S.x, S.y - h); ctx.closePath(); ctx.fill();
+    // top
+    ctx.fillStyle = topCol;
+    ctx.beginPath(); ctx.moveTo(N.x, N.y - h); ctx.lineTo(E.x, E.y - h); ctx.lineTo(S.x, S.y - h); ctx.lineTo(W.x, W.y - h); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  function drawProp(game, t, x, y) {
+    const p = ISO.toScreen(x, y);
+    switch (t.ch === 'R' || t.ch === 'A' ? t.prop : t.name) {
+      case 'wall':
+        prism(x, y, 40, 1.0, '#565b63', '#3a3e45', '#484d55');
+        break;
+      case 'pillar': {
+        prism(x, y, 52, 0.55, '#5b5f68', '#3c4048', '#4b4f58');
+        // faint rune glow
+        ctx.fillStyle = 'rgba(126,224,192,' + (0.35 + 0.2 * Math.sin(performance.now() / 500 + x * 3 + y)) + ')';
+        ctx.fillRect(p.x - 2, p.y - 38, 4, 10);
+        break;
+      }
+      case 'tree': {
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#3b2d1e';
+        ctx.fillRect(p.x - 2.5, p.y - 22, 5, 24);
+        const g = hash(x, y);
+        for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = ['#1f3320', '#25401f', '#1b2c1c'][i];
+          ctx.beginPath();
+          ctx.ellipse(p.x + (g - 0.5) * 4, p.y - 30 - i * 12, 18 - i * 4.5, 12 - i * 3, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'crate': {
+        prism(x, y, 18, 0.62, '#6d5836', '#4a3b24', '#5b4a2d');
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); ctx.moveTo(p.x - 14, p.y - 12); ctx.lineTo(p.x + 14, p.y - 12); ctx.stroke();
+        break;
+      }
+      case 'sandbag': {
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y + 3, 20, 8, 0, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 2; i++) {
+          ctx.fillStyle = i ? '#8a7a55' : '#7a6c4b';
+          ctx.beginPath(); ctx.ellipse(p.x, p.y - 3 - i * 7, 19 - i * 4, 8 - i * 1.5, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.stroke();
+        }
+        break;
+      }
+      case 'water': {
+        ISO.diamondPath(ctx, x, y, 2);
+        ctx.fillStyle = 'rgba(90,140,170,0.25)';
+        ctx.fill();
+        break;
+      }
+      case 'radio': {
+        prism(x, y, 14, 0.5, '#5d4a2e', '#3e321f', '#4d3d26');
+        ctx.fillStyle = '#22262b';
+        ctx.fillRect(p.x - 8, p.y - 24, 16, 10);
+        ctx.fillStyle = '#d4b96a';
+        ctx.fillRect(p.x - 5, p.y - 21, 3, 3);
+        ctx.strokeStyle = '#9aa2ad';
+        ctx.beginPath(); ctx.moveTo(p.x + 6, p.y - 24); ctx.lineTo(p.x + 12, p.y - 44); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,80,60,' + (0.4 + 0.4 * Math.sin(performance.now() / 300)) + ')';
+        ctx.beginPath(); ctx.arc(p.x + 12, p.y - 44, 2, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'radio_wreck': {
+        prism(x, y, 8, 0.5, '#33302a', '#221f1b', '#2b2823');
+        ctx.strokeStyle = 'rgba(150,150,150,0.35)';
+        const tnow = performance.now() / 900;
+        ctx.beginPath(); ctx.arc(p.x + Math.sin(tnow) * 3, p.y - 26 - (tnow % 1) * 10, 4 + (tnow % 1) * 4, 0, Math.PI * 2); ctx.stroke();
+        break;
+      }
+      case 'artifact': {
+        prism(x, y, 16, 0.42, '#4b4f58', '#33363d', '#3f434b');
+        const glow = 0.5 + 0.3 * Math.sin(performance.now() / 400);
+        ctx.strokeStyle = 'rgba(126,224,192,' + glow + ')';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y - 22); ctx.lineTo(p.x, p.y - 42); ctx.stroke();
+        ctx.lineWidth = 1;
+        ctx.fillStyle = 'rgba(126,224,192,0.12)';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y - 32, 12, 22, 0, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+    }
+  }
+
+  // Big glowing sigil across the ritual circle.
+  function drawRitualSigil(game) {
+    const rTiles = [];
+    for (let y = 0; y < game.h; y++) for (let x = 0; x < game.w; x++) {
+      if (game.grid[y][x].name === 'ritual') rTiles.push({ x, y });
+    }
+    if (!rTiles.length) return;
+    const cx = rTiles.reduce((a, t) => a + t.x, 0) / rTiles.length;
+    const cy = rTiles.reduce((a, t) => a + t.y, 0) / rTiles.length;
+    const p = ISO.toScreen(cx, cy);
+    const glow = 0.25 + 0.12 * Math.sin(performance.now() / 600);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.scale(1, 0.5);
+    ctx.strokeStyle = 'rgba(190,90,220,' + glow + ')';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    for (let i = 0; i <= 3; i++) {
+      const a = -Math.PI / 2 + i * (Math.PI * 2 / 3);
+      const px = Math.cos(a) * 74, py = Math.sin(a) * 74;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---- vision cones ------------------------------------------------------
+  function drawVision(game) {
+    for (const e of game.liveEnemies()) {
+      let col, range, cone;
+      if (e.state === 'combat') { col = 'rgba(210,70,60,0.10)'; range = 10; cone = false; }
+      else if (e.state === 'suspicious') { col = 'rgba(230,160,60,0.11)'; range = 6; cone = false; }
+      else { col = 'rgba(220,205,120,0.14)'; range = e.vision; cone = true; }
+      ctx.fillStyle = col;
+      const r = Math.ceil(range);
+      for (let y = Math.max(0, e.y - r); y <= Math.min(game.h - 1, e.y + r); y++) {
+        for (let x = Math.max(0, e.x - r); x <= Math.min(game.w - 1, e.x + r); x++) {
+          if (x === e.x && y === e.y) continue;
+          const d = U.dist(e.x, e.y, x, y);
+          if (d > range) continue;
+          if (cone && U.vecAngle(e.facing[0], e.facing[1], x - e.x, y - e.y) > Math.PI / 3) continue;
+          if (!game.grid[y][x].walk && game.grid[y][x].los) continue;
+          if (!P.hasLOS(game, e.x, e.y, x, y)) continue;
+          ISO.diamondPath(ctx, x, y, 1);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  // ---- plan overlays -----------------------------------------------------
+  function drawPlanOverlays(game, sel, reach) {
+    if (sel && reach) {
+      ctx.fillStyle = 'rgba(140,190,255,0.12)';
+      for (const k of reach.cost.keys()) {
+        const [x, y] = k.split(',').map(Number);
+        if (x === sel.x && y === sel.y) continue;
+        ISO.diamondPath(ctx, x, y, 2);
+        ctx.fill();
+      }
+    }
+    for (const u of game.liveSquad()) {
+      const o = u.order;
+      if (!o) continue;
+      const emph = sel === u;
+      if (o.path && o.path.length) {
+        ctx.strokeStyle = emph ? 'rgba(212,185,106,0.95)' : 'rgba(212,185,106,0.45)';
+        ctx.lineWidth = emph ? 2.5 : 1.5;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        let pp = ISO.toScreen(u.x, u.y);
+        ctx.moveTo(pp.x, pp.y);
+        for (const st of o.path) { pp = ISO.toScreen(st.x, st.y); ctx.lineTo(pp.x, pp.y); }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ISO.diamondPath(ctx, o.path[o.path.length - 1].x, o.path[o.path.length - 1].y, 8);
+        ctx.strokeStyle = 'rgba(212,185,106,0.9)';
+        ctx.stroke();
+      }
+      const end = G.plannedEnd(u);
+      const targetId = o.type === 'attack' ? o.targetId : o.attackId;
+      if (targetId) {
+        const t = game.byId(targetId);
+        if (t && t.alive) {
+          const a = ISO.toScreen(end.x, end.y), b = ISO.toScreen(t.x, t.y);
+          ctx.strokeStyle = 'rgba(210,80,60,0.85)';
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([3, 4]);
+          ctx.beginPath(); ctx.moveTo(a.x, a.y - 14); ctx.lineTo(b.x, b.y - 14); ctx.stroke();
+          ctx.setLineDash([]);
+          const info = G.hitInfo(game, u, end.x, end.y, t, t.x, t.y);
+          if (info) {
+            ctx.font = 'bold 13px system-ui, sans-serif';
+            ctx.fillStyle = info.immune ? '#7ee0c0' : '#ff9d8a';
+            ctx.textAlign = 'center';
+            ctx.fillText(info.immune ? 'IMMUNE' : info.p + '%', (a.x + b.x) / 2, (a.y + b.y) / 2 - 20);
+          }
+        }
+      }
+      if (o.type === 'satchel') {
+        const b = ISO.toScreen(o.x, o.y);
+        ctx.strokeStyle = 'rgba(255,140,50,0.9)';
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.scale(1, 0.5);
+        ctx.beginPath(); ctx.arc(0, 0, SU5.data.SATCHEL.radius * HW, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      if (o.type === 'overwatch') {
+        const a = ISO.toScreen(u.x, u.y);
+        ctx.strokeStyle = 'rgba(140,190,255,0.7)';
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        ctx.scale(1, 0.5);
+        ctx.setLineDash([2, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, u.weapon.range * HW, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+  }
+
+  // ---- units -------------------------------------------------------------
+  function drawCorpse(u) {
+    const p = ISO.toScreen(u.rx, u.ry);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = u.side === 'squad' ? '#4a5340' : '#31343a';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, 13, 5, 0.4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawUnit(game, u, sel) {
+    const p = ISO.toScreen(u.rx, u.ry);
+    const bob = u.side === 'enemy' && u.cls === 'shade' ? Math.sin(performance.now() / 300 + u.x) * 2 : 0;
+
+    if (sel === u) {
+      ISO.diamondPath(ctx, Math.round(u.rx), Math.round(u.ry), 5);
+      ctx.strokeStyle = '#d4b96a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + 3, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (u.cls === 'shade') {
+      const a = 0.55 + 0.15 * Math.sin(performance.now() / 250);
+      ctx.fillStyle = 'rgba(40,70,80,' + a + ')';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - 34 + bob);
+      ctx.bezierCurveTo(p.x + 12, p.y - 24 + bob, p.x + 8, p.y - 4, p.x + 3, p.y);
+      ctx.lineTo(p.x - 3, p.y);
+      ctx.bezierCurveTo(p.x - 8, p.y - 4, p.x - 12, p.y - 24 + bob, p.x, p.y - 34 + bob);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(140,255,220,0.95)';
+      ctx.fillRect(p.x - 4, p.y - 27 + bob, 2.5, 2.5);
+      ctx.fillRect(p.x + 2, p.y - 27 + bob, 2.5, 2.5);
+    } else if (u.cls === 'cultist' || u.cls === 'hierophant') {
+      const hgt = u.cls === 'hierophant' ? 30 : 25;
+      ctx.fillStyle = u.color;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 8, p.y);
+      ctx.lineTo(p.x - 3, p.y - hgt);
+      ctx.lineTo(p.x + 3, p.y - hgt);
+      ctx.lineTo(p.x + 8, p.y);
+      ctx.closePath(); ctx.fill();
+      // hood
+      ctx.fillStyle = u.cls === 'hierophant' ? '#5c2a50' : '#2a2230';
+      ctx.beginPath(); ctx.arc(p.x, p.y - hgt + 2, 5, Math.PI, 0); ctx.fill();
+      if (u.cls === 'hierophant') {
+        ctx.strokeStyle = 'rgba(190,90,220,0.9)';
+        ctx.beginPath(); ctx.moveTo(p.x - 4, p.y - hgt - 2); ctx.lineTo(p.x - 8, p.y - hgt - 10); ctx.moveTo(p.x + 4, p.y - hgt - 2); ctx.lineTo(p.x + 8, p.y - hgt - 10); ctx.stroke();
+        ctx.fillStyle = 'rgba(220,120,255,0.9)';
+        ctx.fillRect(p.x - 3, p.y - hgt + 1, 2, 2); ctx.fillRect(p.x + 1, p.y - hgt + 1, 2, 2);
+      } else {
+        ctx.fillStyle = 'rgba(255,190,120,0.8)';
+        ctx.fillRect(p.x - 3, p.y - hgt + 1, 2, 2); ctx.fillRect(p.x + 1, p.y - hgt + 1, 2, 2);
+      }
+    } else {
+      // soldier: legs, torso, head, helmet, weapon
+      const isSquad = u.side === 'squad';
+      ctx.fillStyle = isSquad ? '#3c4433' : '#26282d';
+      ctx.fillRect(p.x - 4, p.y - 10, 3, 10);
+      ctx.fillRect(p.x + 1, p.y - 10, 3, 10);
+      ctx.fillStyle = u.color;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 5.5, p.y - 9);
+      ctx.lineTo(p.x - 5.5, p.y - 21);
+      ctx.arc(p.x, p.y - 21, 5.5, Math.PI, 0);
+      ctx.lineTo(p.x + 5.5, p.y - 9);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#c9a179';
+      ctx.beginPath(); ctx.arc(p.x, p.y - 28, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = isSquad ? '#4c5a3d' : '#33363c';
+      ctx.beginPath(); ctx.arc(p.x, p.y - 29, 5, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+      // weapon line toward facing
+      const fx = u.facing[0] - u.facing[1], fy = (u.facing[0] + u.facing[1]) * 0.5;
+      const fl = Math.hypot(fx, fy) || 1;
+      ctx.strokeStyle = '#1c1d20';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - 17);
+      ctx.lineTo(p.x + (fx / fl) * 11, p.y - 17 + (fy / fl) * 11);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+
+    // hp pips
+    const pipW = 4.5, gap = 1.5;
+    const total = u.maxHp * pipW + (u.maxHp - 1) * gap;
+    for (let i = 0; i < u.maxHp; i++) {
+      ctx.fillStyle = i < u.hp ? (u.side === 'squad' ? '#8fce6e' : '#d05548') : 'rgba(0,0,0,0.5)';
+      ctx.fillRect(p.x - total / 2 + i * (pipW + gap), p.y - 40, pipW, 3);
+    }
+    // enemy state marker
+    if (u.side === 'enemy' && u.state !== 'patrol') {
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = u.state === 'combat' ? '#ff5a48' : '#f0a94b';
+      ctx.fillText(u.state === 'combat' ? '!' : '?', p.x, p.y - 45);
+    }
+    // overwatch marker
+    if ((u.order && u.order.type === 'overwatch') || u.owShotsLeft > 0) {
+      ctx.strokeStyle = '#8cbeff';
+      ctx.beginPath(); ctx.arc(p.x + 10, p.y - 36, 3.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#8cbeff';
+      ctx.beginPath(); ctx.arc(p.x + 10, p.y - 36, 1.4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // ---- fx ----------------------------------------------------------------
+  function drawFx(now) {
+    fxList = fxList.filter(fx => now - fx.t0 < (fx.dur || 400));
+    for (const fx of fxList) {
+      const t = (now - fx.t0) / (fx.dur || 400);
+      if (fx.type === 'tracer') {
+        const a = ISO.toScreen(fx.x1, fx.y1), b = ISO.toScreen(fx.x2, fx.y2);
+        ctx.strokeStyle = fx.occult ? `rgba(126,224,192,${1 - t})` : `rgba(255,230,150,${1 - t})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y - 17); ctx.lineTo(b.x, b.y - 17); ctx.stroke();
+        ctx.lineWidth = 1;
+        if (t < 0.4) {
+          ctx.fillStyle = 'rgba(255,240,180,' + (1 - t * 2.5) + ')';
+          ctx.beginPath(); ctx.arc(a.x, a.y - 17, 4, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (fx.type === 'text') {
+        const p = ISO.toScreen(fx.x, fx.y);
+        ctx.font = 'bold 14px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = fx.color.replace('%A%', String(1 - t));
+        ctx.fillText(fx.str, p.x, p.y - 44 - t * 22);
+      } else if (fx.type === 'blast') {
+        const p = ISO.toScreen(fx.x, fx.y);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(1, 0.5);
+        const r = fx.r * HW * (0.3 + t * 0.9);
+        ctx.strokeStyle = `rgba(255,150,60,${1 - t})`;
+        ctx.lineWidth = 4 * (1 - t) + 1;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = `rgba(255,190,90,${0.5 * (1 - t)})`;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        ctx.lineWidth = 1;
+      } else if (fx.type === 'veil') {
+        const p = ISO.toScreen(fx.x, fx.y);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(1, 0.5);
+        ctx.strokeStyle = `rgba(180,190,210,${0.8 * (1 - t)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, t * 600, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.lineWidth = 1;
+      }
+    }
+  }
+
+  // ---- main draw ---------------------------------------------------------
+  let lastFrame = 0;
+  function draw(game, view) {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    // interpolate render positions
+    for (const u of game.units) {
+      const sp = Math.min(1, dt * 9);
+      u.rx += (u.x - u.rx) * sp;
+      u.ry += (u.y - u.ry) * sp;
+      if (Math.abs(u.x - u.rx) < 0.01) u.rx = u.x;
+      if (Math.abs(u.y - u.ry) < 0.01) u.ry = u.y;
+    }
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = game.mission.indoor ? '#101114' : '#131810';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(camera.scale, 0, 0, camera.scale, camera.ox, camera.oy);
+
+    // ground
+    for (let y = 0; y < game.h; y++) for (let x = 0; x < game.w; x++) {
+      drawGround(game, game.grid[y][x], x, y);
+    }
+    drawRitualSigil(game);
+    drawVision(game);
+    if (game.state === 'plan') drawPlanOverlays(game, view.sel, view.reach);
+
+    // corpses under everything
+    for (const u of game.units) if (!u.alive) drawCorpse(u);
+
+    // hover tile
+    if (view.hover && game.inBounds(view.hover.x, view.hover.y) && game.state === 'plan') {
+      ISO.diamondPath(ctx, view.hover.x, view.hover.y, 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.stroke();
+    }
+
+    // props and units in depth order
+    const cells = [];
+    for (let y = 0; y < game.h; y++) for (let x = 0; x < game.w; x++) {
+      const t = game.grid[y][x];
+      if (!t.walk || t.prop || t.name === 'water') cells.push({ d: x + y, kind: 'prop', t, x, y });
+    }
+    for (const u of game.units) {
+      if (u.alive) cells.push({ d: u.rx + u.ry + 0.01, kind: 'unit', u });
+    }
+    cells.sort((a, b) => a.d - b.d);
+    for (const c of cells) {
+      if (c.kind === 'prop') drawProp(game, c.t, c.x, c.y);
+      else drawUnit(game, c.u, view.sel);
+    }
+
+    // objective markers
+    for (const o of game.objectives) {
+      if (o.done || o.x === undefined) continue;
+      const p = ISO.toScreen(o.x, o.y);
+      const bounce = Math.sin(now / 350) * 3;
+      ctx.fillStyle = '#d4b96a';
+      ctx.font = 'bold 15px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('◆', p.x, p.y - 54 + bounce);
+    }
+
+    drawFx(now);
+  }
+
+  return { init, fit, resize, camera, screenToTile, addFx, clearFx, draw };
+})();
+
+/* ===== js/ui.js ===== */
+'use strict';
+globalThis.SU5 = globalThis.SU5 || {};
+
+SU5.ui = (function () {
+  const U = SU5.util, G = SU5.game, D = SU5.data, R = SU5.render, S = SU5.sfx;
+
+  let app = null; // shared app state from main.js
+  const el = {};
+
+  function $(id) { return document.getElementById(id); }
+
+  function init(appState) {
+    app = appState;
+    ['topbar', 'sidepanel', 'bottombar', 'unit-cards', 'order-buttons', 'order-hint',
+      'objectives', 'log', 'mission-title', 'round-info', 'doom-info', 'btn-execute',
+      'btn-rewind', 'btn-restart', 'btn-abort', 'btn-sound', 'hoverinfo']
+      .forEach(id => el[id] = $(id));
+
+    el['btn-execute'].addEventListener('click', () => execute());
+    el['btn-rewind'].addEventListener('click', () => {
+      if (app.game && app.game.state === 'plan' && G.rewind(app.game)) {
+        app.sel = null; app.reach = null; R.clearFx();
+        refresh();
+      }
+    });
+    el['btn-restart'].addEventListener('click', () => app.restartMission());
+    el['btn-abort'].addEventListener('click', () => app.toMenu());
+    el['btn-sound'].addEventListener('click', () => {
+      const m = S.toggleMute();
+      el['btn-sound'].textContent = m ? '♪̸' : '♪';
+      el['btn-sound'].classList.toggle('off', m);
+    });
+
+    const cv = $('game');
+    let drag = null;
+    cv.addEventListener('pointerdown', e => {
+      drag = { x: e.clientX, y: e.clientY, ox: R.camera.ox, oy: R.camera.oy, moved: false };
+      cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener('pointermove', e => {
+      if (drag) {
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (Math.hypot(dx, dy) > 6) drag.moved = true;
+        if (drag.moved) {
+          const dpr = R.camera.dpr || 1;
+          R.camera.ox = drag.ox + dx * dpr;
+          R.camera.oy = drag.oy + dy * dpr;
+        }
+      }
+      app.hover = R.screenToTile(e.clientX, e.clientY);
+      updateHoverInfo(e);
+    });
+    cv.addEventListener('pointerup', e => {
+      const wasDrag = drag && drag.moved;
+      drag = null;
+      if (!wasDrag) onTap(e);
+    });
+    cv.addEventListener('pointercancel', () => { drag = null; });
+    cv.addEventListener('wheel', e => {
+      e.preventDefault();
+      const f = e.deltaY < 0 ? 1.12 : 0.89;
+      const ns = U.clamp(R.camera.scale * f, 0.35, 3);
+      const rect = cv.getBoundingClientRect();
+      const dpr = R.camera.dpr || 1;
+      const mx = (e.clientX - rect.left) * dpr, my = (e.clientY - rect.top) * dpr;
+      R.camera.ox = mx - (mx - R.camera.ox) * (ns / R.camera.scale);
+      R.camera.oy = my - (my - R.camera.oy) * (ns / R.camera.scale);
+      R.camera.scale = ns;
+    }, { passive: false });
+
+    window.addEventListener('keydown', e => {
+      if (!app.game || app.game.state !== 'plan' || app.overlayOpen) return;
+      const squad = app.game.liveSquad();
+      if (e.key >= '1' && e.key <= '4') {
+        const u = app.game.squad()[Number(e.key) - 1];
+        if (u && u.alive) select(u);
+      } else if (e.key === 'Enter' || e.key === 'e') execute();
+      else if (e.key === 'Escape') { app.sel = null; app.reach = null; refresh(); }
+      else if (e.key === 'Tab') {
+        e.preventDefault();
+        const i = app.sel ? squad.indexOf(app.sel) : -1;
+        select(squad[(i + 1) % squad.length]);
+      }
+    });
+  }
+
+  // ---- selection & orders -------------------------------------------------
+  function select(u) {
+    app.sel = u;
+    app.pending = null;
+    app.reach = u ? G.moveFlood(app.game, u) : null;
+    S.click();
+    refresh();
+  }
+
+  function hint(text) { el['order-hint'].textContent = text; }
+
+  function onTap(e) {
+    const game = app.game;
+    if (!game || game.state !== 'plan' || app.overlayOpen) return;
+    const t = R.screenToTile(e.clientX, e.clientY);
+    if (!game.inBounds(t.x, t.y)) return;
+    const clicked = game.unitAt(t.x, t.y);
+
+    // satchel targeting mode
+    if (app.pending === 'satchel' && app.sel) {
+      const end = G.plannedEnd(app.sel);
+      if (U.dist(end.x, end.y, t.x, t.y) > D.SATCHEL.throwRange) {
+        hint('Too far to throw — pick a tile within ' + D.SATCHEL.throwRange + ' of the end of the move.');
+        return;
+      }
+      app.sel.order = Object.assign({}, app.sel.order,
+        { type: 'satchel', x: t.x, y: t.y, path: (app.sel.order && app.sel.order.path) || [] });
+      app.pending = null;
+      S.click();
+      refresh();
+      return;
+    }
+
+    if (clicked && clicked.side === 'squad') { select(clicked); return; }
+
+    if (clicked && clicked.side === 'enemy' && app.sel) {
+      const end = G.plannedEnd(app.sel);
+      const info = G.hitInfo(game, app.sel, end.x, end.y, clicked, clicked.x, clicked.y);
+      if (!info) { hint('No line of fire on ' + clicked.label + ' from the planned position.'); return; }
+      const o = app.sel.order;
+      if (o && o.path && o.path.length) {
+        app.sel.order = { type: 'move', path: o.path, attackId: clicked.id, interactId: null };
+      } else {
+        app.sel.order = { type: 'attack', targetId: clicked.id };
+      }
+      S.click();
+      refresh();
+      return;
+    }
+
+    // move order
+    if (app.sel && app.reach) {
+      const k = U.key(t.x, t.y);
+      if (app.reach.cost.has(k) && game.tileAt(t.x, t.y).walk) {
+        const occ = game.unitAt(t.x, t.y);
+        if (occ && occ !== app.sel) { hint('That tile is occupied.'); return; }
+        const path = SU5.path.extract(app.reach, t.x, t.y);
+        const prev = app.sel.order;
+        const order = { type: 'move', path };
+        // keep a previously planned attack if still valid from the new endpoint
+        const keepId = prev && (prev.attackId || (prev.type === 'attack' && prev.targetId));
+        if (keepId) {
+          const tgt = game.byId(keepId);
+          if (tgt && tgt.alive && G.hitInfo(game, app.sel, t.x, t.y, tgt, tgt.x, tgt.y)) order.attackId = keepId;
+        }
+        app.sel.order = order;
+        S.click();
+        refresh();
+      }
+    }
+  }
+
+  function updateHoverInfo(e) {
+    const game = app.game;
+    const box = el['hoverinfo'];
+    if (!game || game.state !== 'plan' || !app.hover || app.overlayOpen) { box.classList.add('hidden'); return; }
+    const u = game.inBounds(app.hover.x, app.hover.y) ? game.unitAt(app.hover.x, app.hover.y) : null;
+    if (!u || u.side !== 'enemy') { box.classList.add('hidden'); return; }
+    let html = `<b>${u.label}</b> — HP ${u.hp}/${u.maxHp} · ${u.state}`;
+    if (u.ethereal) html += '<br><span class="occ">Ethereal — only warded weapons harm it</span>';
+    if (app.sel) {
+      const end = G.plannedEnd(app.sel);
+      const info = G.hitInfo(game, app.sel, end.x, end.y, u, u.x, u.y);
+      html += '<br>' + (info
+        ? (info.immune ? `${app.sel.nick}: no effect (immune)` : `${app.sel.nick}: ${info.p}% to hit${info.cover ? ' (in cover)' : ''}, ${info.dmg} dmg`)
+        : `${app.sel.nick}: no shot from planned position`);
+    }
+    box.innerHTML = html;
+    box.classList.remove('hidden');
+    box.style.left = Math.min(window.innerWidth - 240, e.clientX + 16) + 'px';
+    box.style.top = (e.clientY + 16) + 'px';
+  }
+
+  // ---- order buttons ------------------------------------------------------
+  function orderButtons() {
+    const c = el['order-buttons'];
+    c.innerHTML = '';
+    const u = app.sel;
+    if (!u) { hint('Select an operative (tap them, or keys 1–4).'); return; }
+    const game = app.game;
+
+    const mk = (label, title, fn, cls) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.title = title || '';
+      if (cls) b.className = cls;
+      b.addEventListener('click', fn);
+      c.appendChild(b);
+      return b;
+    };
+
+    mk('◉ Overwatch', 'Stay put; fire on the first enemy that moves through your sights.', () => {
+      u.order = { type: 'overwatch' };
+      app.pending = null;
+      S.click(); refresh();
+    });
+
+    // interact with an active objective in reach
+    for (const o of game.objectives) {
+      if (o.x === undefined || o.done || !G.objectiveActive(game, o) || o.type === 'extract') continue;
+      const verb = o.type === 'demolish' ? '✷ Sabotage' : '✋ Seize';
+      mk(verb, o.label, () => {
+        // path to the closest reachable tile adjacent to the objective
+        let best = null, bestCost = Infinity;
+        for (const k of app.reach.cost.keys()) {
+          const [x, y] = k.split(',').map(Number);
+          if (U.cheb(x, y, o.x, o.y) <= 1 && app.reach.cost.get(k) < bestCost) {
+            bestCost = app.reach.cost.get(k); best = { x, y };
+          }
+        }
+        if (!best) { hint('Cannot reach ' + o.label + ' this round — move closer first.'); return; }
+        const path = (best.x === u.x && best.y === u.y) ? [] : SU5.path.extract(app.reach, best.x, best.y);
+        u.order = { type: 'move', path: path || [], interactId: o.id };
+        S.click(); refresh();
+      });
+    }
+
+    if (u.cls === 'sapper') {
+      mk(`💣 Satchel (${u.satchels})`, 'Throw a satchel charge at a tile. Big bang, no friends nearby please.', () => {
+        if (u.satchels <= 0) { hint('No satchel charges left.'); return; }
+        app.pending = 'satchel';
+        hint('Pick a target tile within ' + D.SATCHEL.throwRange + ' tiles of ' + u.nick + "'s final position.");
+      });
+    }
+    if (u.cls === 'occultist') {
+      mk(`🜁 Veil (${u.veils})`, 'Once per mission: every enemy forgets the hunt and returns to patrol.', () => {
+        if (u.veils <= 0) { hint('The Veil has already been spent.'); return; }
+        u.order = { type: 'veil' };
+        S.click(); refresh();
+      });
+    }
+    mk('✕ Clear', 'Clear this operative\'s orders.', () => {
+      u.order = null;
+      app.pending = null;
+      S.click(); refresh();
+    }, 'ghost');
+
+    hint(orderSummary(u) || 'Tap a tile to move, an enemy to attack.');
+  }
+
+  function orderSummary(u) {
+    const o = u.order;
+    if (!o) return u.alive ? '' : 'KIA';
+    const game = app.game;
+    const bits = [];
+    if (o.path && o.path.length) bits.push('Move ' + o.path.length);
+    if (o.type === 'attack' || o.attackId) {
+      const t = game.byId(o.type === 'attack' ? o.targetId : o.attackId);
+      if (t) {
+        const end = G.plannedEnd(u);
+        const info = G.hitInfo(game, u, end.x, end.y, t, t.x, t.y);
+        bits.push('Fire at ' + t.label + (info ? ` (${info.immune ? 'immune!' : info.p + '%'})` : ' (no shot!)'));
+      }
+    }
+    if (o.type === 'overwatch') bits.push('Overwatch');
+    if (o.type === 'satchel') bits.push('Satchel → blast zone');
+    if (o.type === 'veil') bits.push('Cast the Grey Veil');
+    if (o.interactId) {
+      const obj = game.objectives.find(t => t.id === o.interactId);
+      if (obj) bits.push(obj.type === 'demolish' ? 'Sabotage: ' + obj.label : 'Seize: ' + obj.label);
+    }
+    return bits.join(' → ') || 'Hold';
+  }
+
+  // ---- panels -------------------------------------------------------------
+  function refresh() {
+    const game = app.game;
+    if (!game) return;
+
+    el['mission-title'].textContent = game.mission.name;
+    el['round-info'].textContent = 'Round ' + game.round;
+    if (game.doom !== null) {
+      el['doom-info'].textContent = '☠ ' + game.mission.doom.label + ' ' + Math.max(0, game.doom);
+      el['doom-info'].classList.remove('hidden');
+      el['doom-info'].classList.toggle('critical', game.doom <= 3);
+    } else el['doom-info'].classList.add('hidden');
+
+    // unit cards
+    const cards = el['unit-cards'];
+    cards.innerHTML = '';
+    for (const u of game.squad()) {
+      const d = document.createElement('div');
+      d.className = 'unit-card' + (app.sel === u ? ' selected' : '') + (u.alive ? '' : ' dead');
+      const pips = Array.from({ length: u.maxHp }, (_, i) =>
+        `<i class="${i < u.hp ? 'on' : ''}"></i>`).join('');
+      d.innerHTML = `
+        <div class="portrait" style="background:${u.color}">${u.nick[0]}</div>
+        <div class="meta">
+          <div class="name">${u.nick} <span>${D.CLASSES[u.cls].label}</span></div>
+          <div class="pips">${pips}</div>
+          <div class="ord">${u.alive ? (orderSummary(u) || 'No orders') : 'KIA'}</div>
+        </div>`;
+      if (u.alive) d.addEventListener('click', () => select(u));
+      cards.appendChild(d);
+    }
+
+    // objectives
+    el['objectives'].innerHTML = '';
+    for (const o of game.objectives) {
+      const li = document.createElement('li');
+      const active = G.objectiveActive(game, o);
+      li.className = o.done ? 'done' : (active ? 'active' : 'locked');
+      li.textContent = (o.done ? '☑ ' : active ? '☐ ' : '◌ ') + o.label;
+      el['objectives'].appendChild(li);
+    }
+
+    // log
+    const lg = el['log'];
+    lg.innerHTML = game.log.slice(-40).map(l =>
+      `<div class="line ${l.kind}"><span>R${l.round}</span> ${l.text}</div>`).join('');
+    lg.scrollTop = lg.scrollHeight;
+
+    const playing = game.state === 'playing';
+    el['btn-execute'].disabled = playing || game.state !== 'plan';
+    el['btn-execute'].textContent = playing ? '… IN PROGRESS' : '▶ EXECUTE';
+    el['btn-rewind'].disabled = playing || !game.snapshotData;
+
+    orderButtons();
+  }
+
+  // ---- execution ----------------------------------------------------------
+  function execute() {
+    const game = app.game;
+    if (!game || game.state !== 'plan') return;
+    app.pending = null;
+    app.sel = null;
+    app.reach = null;
+    G.snapshot(game);
+    SU5.ai.planEnemies(game);
+    game.state = 'playing';
+    game.addLog('— Round ' + game.round + ': execute. —', 'meta');
+    app.executor = SU5.sim.makeExecutor(game);
+    app.nextStepAt = performance.now() + 300;
+    refresh();
+  }
+
+  // called from the main loop
+  function pump(now) {
+    const game = app.game;
+    if (!game || game.state !== 'playing' || !app.executor) return;
+    if (now < app.nextStepAt) return;
+    const r = SU5.sim.step(app.executor);
+    for (const ev of r.events) handleEvent(ev);
+    app.nextStepAt = now + r.delay;
+    if (r.done) {
+      app.executor = null;
+      refresh();
+      app.afterRound();
+    } else if (r.events.length) refresh();
+  }
+
+  function handleEvent(ev) {
+    if (ev.type === 'shot') {
+      const w = ev.from.weapon;
+      if (w.occult) S.hexbolt(); else S.shot(w.noise <= 4);
+      R.addFx({ type: 'tracer', x1: ev.from.x, y1: ev.from.y, x2: ev.to.x, y2: ev.to.y, occult: !!w.occult, dur: 280 });
+      if (ev.target) {
+        if (ev.immune && ev.hit) {
+          R.addFx({ type: 'text', x: ev.target.x, y: ev.target.y, str: 'IMMUNE', color: 'rgba(126,224,192,%A%)', dur: 800 });
+        } else if (ev.hit) {
+          S.hit();
+          R.addFx({ type: 'text', x: ev.target.x, y: ev.target.y, str: '-' + ev.dmg, color: 'rgba(255,120,100,%A%)', dur: 700 });
+          if (ev.killed) S.death();
+        } else {
+          R.addFx({ type: 'text', x: ev.target.x, y: ev.target.y, str: 'miss', color: 'rgba(200,200,200,%A%)', dur: 600 });
+        }
+      }
+    } else if (ev.type === 'alert') {
+      S.alert();
+      R.addFx({ type: 'text', x: ev.unit.x, y: ev.unit.y, str: 'ALARM!', color: 'rgba(255,90,72,%A%)', dur: 900 });
+    } else if (ev.type === 'blast') {
+      S.blast();
+      R.addFx({ type: 'blast', x: ev.x, y: ev.y, r: ev.r, dur: 650 });
+    } else if (ev.type === 'veil') {
+      S.veil();
+      R.addFx({ type: 'veil', x: ev.unit.x, y: ev.unit.y, dur: 1200 });
+    } else if (ev.type === 'interact') {
+      S.click();
+      R.addFx({ type: 'text', x: ev.unit.x, y: ev.unit.y, str: '✓ ' + ev.obj.label, color: 'rgba(212,185,106,%A%)', dur: 1100 });
+    }
+  }
+
+  return { init, refresh, pump, select };
+})();
+
+/* ===== js/main.js ===== */
+'use strict';
+globalThis.SU5 = globalThis.SU5 || {};
+
+(function () {
+  const D = SU5.data, G = SU5.game, R = SU5.render, S = SU5.sfx;
+
+  const app = {
+    game: null,
+    sel: null,
+    hover: null,
+    reach: null,
+    pending: null,
+    executor: null,
+    nextStepAt: 0,
+    overlayOpen: true,
+    restartMission,
+    toMenu,
+    afterRound,
+  };
+
+  const overlay = document.getElementById('overlay');
+  const inner = document.getElementById('overlay-inner');
+
+  function unlocked() {
+    try { return Number(localStorage.getItem('su5_unlocked') || 0); } catch (e) { return D.MISSIONS.length - 1; }
+  }
+  function unlock(idx) {
+    try { localStorage.setItem('su5_unlocked', String(Math.max(unlocked(), idx))); } catch (e) { /* ignore */ }
+  }
+
+  function showOverlay(html) {
+    inner.innerHTML = html;
+    overlay.classList.remove('hidden');
+    app.overlayOpen = true;
+  }
+  function hideOverlay() {
+    overlay.classList.add('hidden');
+    app.overlayOpen = false;
+  }
+
+  function toMenu() {
+    app.game = null;
+    setHudVisible(false);
+    const un = unlocked();
+    const rows = D.MISSIONS.map((m, i) => {
+      const locked = i > un;
+      return `<button class="mission-row ${locked ? 'locked' : ''}" data-m="${i}" ${locked ? 'disabled' : ''}>
+        <span class="num">${String(i + 1).padStart(2, '0')}</span>
+        <span class="mname">${m.name}</span>
+        <span class="tag">${locked ? 'LOCKED' : (m.doom ? 'TIMED' : '')}</span>
+      </button>`;
+    }).join('');
+    showOverlay(`
+      <div class="menu">
+        <div class="crest">✠</div>
+        <h1>SPECIAL UNIT FIVE</h1>
+        <p class="sub">Section V, Special Operations Executive — Occult Countermeasures<br>
+        Plan every operative's move. Execute. Watch it unfold. Revise and try again.</p>
+        ${rows}
+        <p class="hint-line">Tap a tile to move · tap an enemy to attack · stay out of the yellow vision cones.</p>
+      </div>`);
+    inner.querySelectorAll('.mission-row:not(.locked)').forEach(b =>
+      b.addEventListener('click', () => showBriefing(Number(b.dataset.m))));
+  }
+
+  function showBriefing(idx) {
+    const m = D.MISSIONS[idx];
+    showOverlay(`
+      <div class="menu briefing">
+        <h2>${m.name}</h2>
+        <p class="brief-text">${m.briefing.replace(/\n\n/g, '</p><p class="brief-text">')}</p>
+        <ul class="brief-obj">${m.objectives.map(o => `<li>◆ ${o.label}</li>`).join('')}
+        ${m.doom ? `<li class="doom">☠ ${m.doom.label} ${m.doom.rounds} rounds</li>` : ''}</ul>
+        <div class="btn-row">
+          <button class="primary" id="brief-go">COMMENCE OPERATION</button>
+          <button class="ghost" id="brief-back">Back</button>
+        </div>
+      </div>`);
+    document.getElementById('brief-go').addEventListener('click', () => startMission(idx));
+    document.getElementById('brief-back').addEventListener('click', toMenu);
+  }
+
+  function setHudVisible(v) {
+    for (const id of ['topbar', 'sidepanel', 'bottombar']) {
+      document.getElementById(id).classList.toggle('hidden', !v);
+    }
+  }
+
+  function startMission(idx) {
+    app.game = G.newGame(idx);
+    app.sel = null; app.reach = null; app.pending = null; app.executor = null;
+    R.clearFx();
+    hideOverlay();
+    setHudVisible(true);   // HUD must be laid out before the camera measures around it
+    R.resize();
+    R.fit(app.game);
+    app.game.addLog('Insertion complete. ' + app.game.mission.name + ' is a go.', 'meta');
+    SU5.ui.refresh();
+  }
+
+  function restartMission() {
+    if (app.game) startMission(app.game.missionIdx);
+  }
+
+  function afterRound() {
+    const game = app.game;
+    if (!game) return;
+    if (game.state === 'won') {
+      S.win();
+      unlock(game.missionIdx + 1);
+      const hasNext = game.missionIdx + 1 < D.MISSIONS.length;
+      const lost = game.squad().filter(u => !u.alive).length;
+      showOverlay(`
+        <div class="menu endcard won">
+          <h2>OPERATION SUCCESSFUL</h2>
+          <p class="brief-text">${game.mission.winText}</p>
+          <p class="brief-text dim">${lost === 0 ? 'Everyone comes home. HQ owes you a round.' : lost + ' of the team did not come home.'}</p>
+          <div class="btn-row">
+            ${hasNext ? '<button class="primary" id="end-next">NEXT OPERATION</button>' : ''}
+            <button class="ghost" id="end-menu">Mission Select</button>
+          </div>
+        </div>`);
+      if (hasNext) document.getElementById('end-next').addEventListener('click', () => showBriefing(game.missionIdx + 1));
+      document.getElementById('end-menu').addEventListener('click', toMenu);
+    } else if (game.state === 'lost') {
+      S.lose();
+      showOverlay(`
+        <div class="menu endcard lost">
+          <h2>OPERATION FAILED</h2>
+          <p class="brief-text">${game.loseReason || 'The plan came apart.'}</p>
+          <div class="btn-row">
+            <button class="primary" id="end-rewind">REVISE THE PLAN</button>
+            <button class="ghost" id="end-restart">Restart Mission</button>
+            <button class="ghost" id="end-menu">Mission Select</button>
+          </div>
+        </div>`);
+      document.getElementById('end-rewind').addEventListener('click', () => {
+        if (G.rewind(game)) {
+          // dead units back on their feet, orders preserved for tweaking
+          hideOverlay();
+          R.clearFx();
+          SU5.ui.refresh();
+        }
+      });
+      document.getElementById('end-restart').addEventListener('click', () => { hideOverlay(); restartMission(); });
+      document.getElementById('end-menu').addEventListener('click', toMenu);
+    } else {
+      SU5.ui.refresh();
+    }
+  }
+
+  function loop(now) {
+    if (app.game) {
+      SU5.ui.pump(now);
+      R.draw(app.game, { sel: app.sel, hover: app.hover, reach: app.reach });
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // boot
+  R.init(document.getElementById('game'), () => { if (app.game) R.fit(app.game); });
+  SU5.ui.init(app);
+  toMenu();
+  requestAnimationFrame(loop);
+})();
+
+</script>

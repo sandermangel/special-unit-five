@@ -8,12 +8,18 @@ SU5.render = (function () {
   let canvas = null, ctx = null;
   const camera = { ox: 0, oy: 0, scale: 1 };
   let fxList = [];
+  let onResize = null;
 
-  function init(cv) {
+  function init(cv, resizeHook) {
     canvas = cv;
     ctx = cv.getContext('2d');
+    onResize = resizeHook || null;
     resize();
-    window.addEventListener('resize', resize);
+    let t = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(t);
+      t = setTimeout(() => { resize(); if (onResize) onResize(); }, 120);
+    });
   }
 
   function resize() {
@@ -23,16 +29,38 @@ SU5.render = (function () {
     camera.dpr = dpr;
   }
 
+  // The playable area is what the HUD does not cover, measured from the live
+  // layout so it stays correct across breakpoints.
+  function viewport() {
+    const dpr = camera.dpr || 1;
+    const vw = canvas.width, vh = canvas.height;
+    let top = 0, bottom = vh, right = vw;
+    const px = id => {
+      const e = document.getElementById(id);
+      if (!e || e.classList.contains('hidden')) return null;
+      const r = e.getBoundingClientRect();
+      return r.width && r.height ? r : null;
+    };
+    const tb = px('topbar'); if (tb) top = tb.height * dpr;
+    const bb = px('bottombar'); if (bb) bottom = vh - bb.height * dpr;
+    const sp = px('sidepanel');
+    if (sp) right = Math.min(right, (sp.left - 8) * dpr);
+    if (bottom - top < vh * 0.35) { top = 0; bottom = vh; } // HUD too tall: ignore
+    if (right < vw * 0.45) right = vw;
+    return { x0: 0, x1: right, y0: top, y1: bottom };
+  }
+
   function fit(game) {
-    // project all four map corners, fit with margin
+    // project all four map corners, fit inside the HUD-free area
     const pts = [ISO.toScreen(0, 0), ISO.toScreen(game.w, 0), ISO.toScreen(0, game.h), ISO.toScreen(game.w, game.h)];
     const minX = Math.min(...pts.map(p => p.x)) - HW, maxX = Math.max(...pts.map(p => p.x)) + HW;
     const minY = Math.min(...pts.map(p => p.y)) - 60, maxY = Math.max(...pts.map(p => p.y)) + HH;
-    const w = canvas.width, h = canvas.height;
-    const scale = Math.min(w / (maxX - minX), (h * 0.82) / (maxY - minY));
-    camera.scale = U.clamp(scale, 0.4, 2.2);
-    camera.ox = w / 2 - ((minX + maxX) / 2) * camera.scale;
-    camera.oy = h * 0.46 - ((minY + maxY) / 2) * camera.scale;
+    const v = viewport();
+    const availW = Math.max(80, v.x1 - v.x0), availH = Math.max(80, v.y1 - v.y0);
+    const scale = Math.min(availW / (maxX - minX), availH / (maxY - minY)) * 0.96;
+    camera.scale = U.clamp(scale, 0.28, 2.2);
+    camera.ox = (v.x0 + v.x1) / 2 - ((minX + maxX) / 2) * camera.scale;
+    camera.oy = (v.y0 + v.y1) / 2 - ((minY + maxY) / 2) * camera.scale;
   }
 
   function screenToTile(clientX, clientY) {

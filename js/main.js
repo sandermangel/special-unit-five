@@ -90,10 +90,10 @@ globalThis.SU5 = globalThis.SU5 || {};
     app.game = G.newGame(idx);
     app.sel = null; app.reach = null; app.pending = null; app.executor = null;
     R.clearFx();
+    hideOverlay();
+    setHudVisible(true);   // HUD must be laid out before the camera measures around it
     R.resize();
     R.fit(app.game);
-    hideOverlay();
-    setHudVisible(true);
     app.game.addLog('Insertion complete. ' + app.game.mission.name + ' is a go.', 'meta');
     SU5.ui.refresh();
   }
@@ -158,7 +158,7 @@ globalThis.SU5 = globalThis.SU5 || {};
   }
 
   // boot
-  R.init(document.getElementById('game'));
+  R.init(document.getElementById('game'), () => { if (app.game) R.fit(app.game); });
   SU5.ui.init(app);
   toMenu();
   requestAnimationFrame(loop);
